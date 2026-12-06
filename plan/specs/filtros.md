@@ -25,6 +25,7 @@ flowchart LR
 |---|---|---|---|
 | Butterworth (`butterworth`) | sim | `ordem` (1–12) | ordem 4, passa-baixa, `fs/10` |
 | Chebyshev I (`chebyshev1`) | sim | `ordem` (1–12), `ripple_db` (0.01–10) | ordem 4, ripple 1 dB, passa-baixa, `fs/10` |
+| Chebyshev II (`chebyshev2`) | sim | `ordem` (1–12), `atenuacao_db` (0.01–200) | ordem 4, atenuação 40 dB, passa-baixa, `fs/10` |
 | Média móvel (`media_movel`) | não (seletor desativado) | `janela` (1–100000 amostras) | 16 |
 | Mediana (`mediana`) | não (seletor desativado) | `janela` (ímpar, 3–100001) | 5 |
 | EMA (`ema`) | não (seletor desativado) | `f_corte_hz`; `alfa` derivado | `fs/10`, alfa = `1 - exp(-2π·fc/fs)` |
@@ -43,7 +44,8 @@ O aplicativo deriva automaticamente o que for possível:
   somente leitura no cartão.
 - **Média móvel e mediana:** a janela é o parâmetro direto; o cartão exibe também a duração
   equivalente (`janela/fs`) apenas informativa.
-- **Ordem e ripple:** não são inferíveis da faixa; permanecem os padrões acima e editáveis.
+- **Ordem, ripple (Chebyshev I) e atenuação (Chebyshev II):** não são inferíveis da faixa;
+  permanecem os padrões acima e editáveis.
 - Ao trocar o tipo, os campos de frequência não usados ficam desabilitados (LP usa só a baixa;
   HP usa só a alta; BP/BS usam as duas).
 - Ao trocar a base (`fs` diferente), os coeficientes são reprojetados; se algum parâmetro ficar
@@ -56,7 +58,8 @@ O cartão fica **vermelho** e a camada não é aplicada enquanto houver erro:
 1. `fs` desconhecida (sem base/sensor ativo).
 2. Frequência `<= 0`, `< FREQ_MINIMA_VALIDA_HZ` (0.001 Hz) ou `>= fs/2`.
 3. Em passa-faixa/rejeita-faixa: `f_baixa >= f_alta`.
-4. Ordem fora de 1–12; ripple fora de 0.01–10 dB.
+4. Ordem fora de 1–12; `ripple_db` (Chebyshev I) fora de 0.01–10 dB; `atenuacao_db`
+   (Chebyshev II) fora de 0.01–200 dB.
 5. Janela fora dos limites (e mediana par).
 6. Coeficientes não finitos após o projeto (`numpy.isfinite`).
 
@@ -69,8 +72,9 @@ Mensagem do erro aparece no próprio cartão (tooltip/linha de erro). A saída f
   O processamento do sinal é implementado no próprio projeto pela recorrência da equação de
   diferença (ver seção 4); não usar `filtfilt` nem aplicar `sosfilt`/`lfilter` sobre o vetor
   inteiro do histórico.
-- IIR (Butterworth/Chebyshev I): `scipy.signal.butter` / `cheby1` com `output="sos"` e
-  `fs=fs`; a forma SOS é usada no processamento e guardada no arquivo de filtros.
+- IIR (Butterworth/Chebyshev I/II): `scipy.signal.butter` / `cheby1` / `cheby2` com
+  `output="sos"` e `fs=fs`; a forma SOS é usada no processamento e guardada no arquivo de
+  filtros.
 - FIR:
   - média móvel: `b = ones(N)/N`, `a = [1]`;
   - mediana: não linear (não tem coeficientes; ver seção 5.2);
@@ -105,7 +109,7 @@ Requisito: **aplicar somente às amostras novas**; não reprocessar o histórico
 
 ### 5.1 Filtros lineares
 
-Butterworth, Chebyshev, média móvel e EMA são LTI: têm `H(z)`, equação de diferença, impulso e
+Butterworth, Chebyshev I/II, média móvel e EMA são LTI: têm `H(z)`, equação de diferença, impulso e
 resposta em frequência.
 
 ### 5.2 Mediana (não linear)
@@ -121,9 +125,10 @@ Regra adotada:
     "a mediana não é linear; o cálculo considera apenas as camadas lineares";
   - os cálculos são feitos somente sobre as camadas lineares, e o resultado é rotulado como
     "cadeia linear equivalente (sem mediana)".
-- Alternativa a validar com o usuário: bloquear esses cálculos quando houver mediana.
-
-Declarar isso como decisão aberta (ver `plano.md`, seção 6, item 1).
+- Alternativa descartada: bloquear esses cálculos quando houver mediana.
+- **Decisão confirmada pelo usuário em 2026-12-06:** calcular a resposta ao impulso e a equação
+  de diferença **sem** a mediana, mantendo os cálculos disponíveis e com o aviso. A resposta em
+  frequência segue a mesma regra (parte linear apenas).
 
 ## 6. Aplicação em tempo real
 
@@ -239,11 +244,14 @@ Regras:
 - `versao_schema`: 1.
 - `taxa_amostragem_hz`: fs com que os coeficientes foram projetados.
 - `sensores`: um item por sensor que possua cadeia.
+- `algoritmo`: um de `butterworth`, `chebyshev1`, `chebyshev2`, `media_movel`, `mediana`, `ema`.
 - `parametros`: objeto por algoritmo, contendo **apenas** os campos pertinentes; os demais podem
   ser omitidos ou `null`.
+- `chebyshev1` usa `ripple_db`; `chebyshev2` usa `atenuacao_db` (atenuação mínima da banda de
+  rejeição).
 - `coeficientes.formato`:
-  - `"sos"`: lista de seções de 6 coeficientes (IIR Butterworth/Chebyshev/EMA também pode usar
-    `"tf"`);
+  - `"sos"`: lista de seções de 6 coeficientes (IIR Butterworth/Chebyshev I/II/EMA também pode
+    usar `"tf"`);
   - `"tf"`: `b` e `a`;
   - `"sem_coeficientes"` para mediana (não linear).
 - Parâmetros **e** coeficientes são salvos: os parâmetros recompõem o cartão; os coeficientes
@@ -284,15 +292,17 @@ Regras:
     reconstruídos.
 13. Mapa de polos/zeros: raízes de `B` e `A` coincidem com `numpy.roots`; marcas e círculo
     unitário desenhados; veredito de estabilidade igual ao da seção 8.2.
+14. Chebyshev II com `atenuacao_db` conhecida: `|H|` na banda de rejeição abaixo de
+    `−atenuacao_db` (tolerância), comparado a `scipy.signal.cheby2(..., output="sos")`.
 
 ## 12. Decisões tomadas nesta rodada (revisáveis)
 
 | ID | Decisão | Justificativa |
 |---|---|---|
 | FIL-1 | Cascata em série | resposta do usuário (D2) |
-| FIL-2 | Chebyshev **I** (ripple na banda passante) | a especificação diz apenas "Chebyshev"; I é a forma usual |
+| FIL-2 | Chebyshev **I e II** (ripple na passante / atenuação na rejeição) | decisão confirmada pelo usuário em 2026-12-06 |
 | FIL-3 | IIR em SOS; FIR/EMA em `b`,`a` | estabilidade numérica |
-| FIL-4 | Mediana excluída dos cálculos lineares, com aviso | impossibilidade matemática; requer validação |
+| FIL-4 | Mediana excluída dos cálculos lineares, com aviso | decisão confirmada pelo usuário em 2026-12-06 |
 | FIL-5 | Frequência mínima válida 0.001 Hz | requisito de cartão vermelho |
 | FIL-6 | Janela do impulso automática com limite de 20000 | requisito D10/D11 |
 | FIL-7 | Resposta em frequência adicionada | requisito D12 |
@@ -301,10 +311,12 @@ Regras:
 | FIL-10 | Na base salva, filtragem por janela com aquecimento | viabilizar navegação sem reprocessar tudo |
 | FIL-11 | Processamento implementado pela recorrência (scipy só projeta) | "o código deve implementar o filtro" (D1) |
 | FIL-12 | Mapa de polos/zeros junto da resposta em frequência | A1 = "ambos" |
+| FIL-13 | Chebyshev I e II como algoritmos distintos no catálogo | evita estado extra de "variante" no cartão |
 
 ## 13. Histórico
 
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-06 | Criação do documento | consolidação das respostas do usuário |
+| 2026-12-06 | Chebyshev II adicionado; mediana confirmada como excluída dos cálculos lineares | decisões da rodada 2 |
 | 2026-12-06 | Registrada a não linearidade da mediana | lacuna não prevista no plano original |

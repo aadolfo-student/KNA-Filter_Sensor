@@ -205,9 +205,11 @@ Detalhes:
 | PRO-4 | 10 s de timeout para o cabeçalho | falha rápida em IP/porta errados |
 | PRO-5 | Fonte reconectada = nova sessão/base | cabeçalho não é reenviado na mesma conexão |
 | PRO-6 | Na divergência de sensores, manter/descartar é escolha do usuário | evita perda inesperada |
+| PRO-7 | Queda de conexão pergunta ao usuário se mantém ou descarta os dados | decisão confirmada pelo usuário em 2026-12-06 |
 
 ## 11. Histórico
 
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-06 | Criação do documento | consolidação das respostas do usuário |
+| 2026-12-06 | Confirmada a política de queda de conexão (perguntar manter/descartar) | decisão da rodada 2 |

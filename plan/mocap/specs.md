@@ -50,7 +50,7 @@ Para detalhar um pouco melhor o layout do card de cada filtro, temos a imagem a 
 
 ![Layout de um card de filtro detalhado](Layout_filtros_detalhado.png)
 
-Em cada card, começamos identificando o algorítmo daquele filtro: se ele é um filtro de Butterworth, Chebyshev ou de Média Móvel Exponencial. Depois, identificados o tipo de filtro: se é um passa-baixa, passa-alta, passa-faixa ou rejeita-faixa. Por fim, também tem as opções de ajustar as frequências de filtragem, no caso, a frequência de baixo e a frequência de cima. Caso seja um filtro passa-alta, O usuário poderá ajustar apenas a frequência de mínima, ficando com a frequência máxima desativada. O contrário caso seja passa-baixa. Se for passa-faixa ou rejeita-faixa, ambos estarão ativados. Há também um botão para poder remover o filtro.
+Em cada card, começamos identificando o algorítmo daquele filtro: se ele é um filtro de Butterworth, Chebyshev I, Chebyshev II, Média Móvel, Mediana ou EMA. Depois, identificados o tipo de filtro: se é um passa-baixa, passa-alta, passa-faixa ou rejeita-faixa. Por fim, também tem as opções de ajustar as frequências de filtragem, no caso, a frequência de baixo e a frequência de cima. Caso seja um filtro passa-alta, O usuário poderá ajustar apenas a frequência de mínima, ficando com a frequência máxima desativada. O contrário caso seja passa-baixa. Se for passa-faixa ou rejeita-faixa, ambos estarão ativados. Há também um botão para poder remover o filtro.
 
 # Dados e bases de dados
 

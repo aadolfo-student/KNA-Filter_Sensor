@@ -27,7 +27,7 @@ A partir dos dados coletados, o programa já deve ser capaz de gerar dois gráfi
 O programa deve permitir que o usuário aplique filtros digitais ao sinal recebido, combinando os filtros e até reordenando-os. Os filtros digitais que o programa oferecerá serão:
 
 - Filtro de Butterworth
-- Filtro de Chebyshev
+- Filtro de Chebyshev (I e II)
 - Filtro de Média Móvel (Moving Average)
 - Filtro de Mediana (Median Filter)
 - Filtro Média Móvel Exponencial (EMA)

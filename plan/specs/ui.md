@@ -181,12 +181,13 @@ Observações:
 
 | Elemento | Regra |
 |---|---|
-| Título | Nome do algoritmo (Butterworth, Chebyshev, Média móvel, Mediana, EMA) |
+| Título | Nome do algoritmo (Butterworth, Chebyshev I, Chebyshev II, Média móvel, Mediana, EMA) |
 | Seletor de tipo | LP/HP/BP/BS; **desabilitado** para média móvel, mediana e EMA |
-| Frequência baixa | Habilitada em LP, BP, BS |
-| Frequência alta | Habilitada em HP, BP, BS |
-| Ordem | Somente Butterworth/Chebyshev (1–12) |
-| Ripple (dB) | Somente Chebyshev (0.01–10) |
+| Frequência baixa | Visível e habilitada em LP, BP, BS; **oculta** em média móvel, mediana e EMA |
+| Frequência alta | Visível e habilitada em HP, BP, BS; **oculta** em média móvel, mediana e EMA |
+| Ordem | Somente Butterworth/Chebyshev I/II (1–12) |
+| Ripple (dB) | Somente Chebyshev I (0.01–10) |
+| Atenuação (dB) | Somente Chebyshev II (0.01–200) |
 | Janela | Somente média móvel (1–100000) e mediana (ímpar, 3–100001) |
 | Frequência de corte | Somente EMA; alfa calculado exibido somente leitura |
 | Remover | Botão vermelho, remove a camada imediatamente |
@@ -199,7 +200,7 @@ Observações:
 
 ### 4.2 Diálogo de novo filtro
 
-- Lista dos cinco algoritmos.
+- Lista dos seis algoritmos (Butterworth, Chebyshev I, Chebyshev II, Média móvel, Mediana, EMA).
 - Ao escolher, cria o cartão com defaults válidos para a base ativa.
 - Se não houver base/`fs`: diálogo desabilitado.
 
@@ -275,6 +276,8 @@ Observações:
 12. Abrir base de 2 GiB não trava a UI (navegação por janela).
 13. A aba "Polos e zeros" desenha zeros (`o`), polos (`x`) e círculo unitário, com o veredito de
     estabilidade; sem camadas lineares, mostra o aviso previsto.
+14. Chebyshev I e II aparecem como algoritmos distintos; cartões de média móvel e mediana não
+    exibem os campos de frequência mín/máx; o cartão de EMA exibe frequência de corte/alfa.
 
 ## 11. Decisões tomadas nesta rodada (revisáveis)
 
@@ -292,9 +295,11 @@ Observações:
 | UI-10 | Duplicação do import/export de filtros (barra e rodapé) | resposta do usuário (E10) |
 | UI-11 | Mapa de polos/zeros como aba do painel `\|H(f)\|` | A1 = "ambos"; mantém 6 painéis |
 | UI-12 | Botão **Conectar** ao lado de IP/porta, além do **Desconectar** | é preciso haver um gatilho explícito de conexão |
+| UI-13 | Campos de freq. mín/máx ocultos em média móvel, mediana e EMA | decisão do usuário em 2026-12-06 |
 
 ## 12. Histórico
 
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-06 | Criação do documento; toggles ampliados para 6; desconectar; cartão condicional; navegação | consolidação das respostas do usuário |
+| 2026-12-06 | Chebyshev I/II separados; campos de frequência ocultos em MA/mediana/EMA | decisões da rodada 2 |
