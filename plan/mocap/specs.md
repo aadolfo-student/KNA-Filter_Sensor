@@ -1,3 +1,7 @@
+> **Nota (2026-12-06):** este é o registro original de requisitos e mocks. As decisões
+> consolidadas e os formatos concretos estão em `plan/specs/`; o resumo legível está em
+> `plan/plano.md`. Em caso de divergência, prevalece `plan/specs/`.
+
 O layout básico do aplicativo é esse:
 
 ![Layout do aplicativo com 1 painel](Layout_1_painel.png)
@@ -40,7 +44,7 @@ Para finalizar, esse será o layout com os filtros adicionados:
 
 ![Layout do app com filtros sendo aplicados](Layout_filtros.png)
 
-A ordem em que o sinal passa pelos filtros é de cima para baixo. Deve ser possível reordenar os filtros, arrastando-os da sua posição atual nas camadas, para a posição desejada. Embaixo, um botão mais direto para exportar o filtro. Detalhe: esse botão não deve importar apenas os filtros do sinal atual, mas os filtros de todos os sinais do ESP/base de dados com a qual estamos trabalhando.
+A ordem em que o sinal passa pelos filtros é de cima para baixo. Deve ser possível reordenar os filtros, arrastando-os da sua posição atual nas camadas, para a posição desejada. Embaixo, um botão mais direto para exportar o filtro. Detalhe: esse botão não deve exportar apenas os filtros do sinal atual, mas os filtros de todos os sinais do ESP/base de dados com a qual estamos trabalhando.
 
 Para detalhar um pouco melhor o layout do card de cada filtro, temos a imagem a seguir:
 

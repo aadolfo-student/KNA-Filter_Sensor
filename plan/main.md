@@ -8,6 +8,10 @@ O KNA Filter Sensor é um software para análise e projeto de filtros digitais p
 - Análise da resposta ao impulso do filtro aplicado
 - Exportar e importar um filtro criado
 
+> **Nota (2026-12-06):** este é o registro original dos requisitos. As decisões consolidadas,
+> os formatos concretos e a arquitetura estão em `plan/specs/`; o resumo legível está em
+> `plan/plano.md`. Em caso de divergência, prevalece `plan/specs/`.
+
 Para visualização e descrição do mocap, os arquivos estão na pasta @plan/mocap
 
 # Leitura dos sensores
@@ -34,7 +38,7 @@ Para ambos os casos, os filtros devem ter seus parâmetros ajustáveis, permitin
 
 Após pelo menos um filtro definido, o programa deve permitir ao usuário:
 
-- Encontrar a equação de diferença do filtro resultante (ou seja, da soma de todos os filtros)
+- Encontrar a equação de diferença do filtro resultante (ou seja, da cascata, em série, de todos os filtros)
 - Encontrar a resposta ao impulso do filtro, para analisar se o sistema é estável ou BIBO
 
 O software também deve permitir que o usuário visualize, ao mesmo tempo, o sinal antes do filtro e após o filtro, bem como ajustar o filtro para obter o tipo de sinal de saída desejado.
