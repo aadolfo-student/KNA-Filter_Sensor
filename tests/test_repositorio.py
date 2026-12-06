@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from kna_filter_sensor.core.erros import ErroBase
-from kna_filter_sensor.core.modelo import Sensor, TipoSensor
-from kna_filter_sensor.core.persistencia.cabecalho import (
+from core.erros import ErroBase
+from core.modelo import Sensor, TipoSensor
+from core.persistencia.cabecalho import (
     carregar_cabecalho,
     criar_cabecalho,
 )
-from kna_filter_sensor.core.persistencia.repositorio import EscritorSQLite, LeitorSQLite
+from core.persistencia.repositorio import EscritorSQLite, LeitorSQLite
 
 
 def base_exemplo(pasta):

@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from kna_filter_sensor.core.erros import ErroCabecalho, ErroLote
-from kna_filter_sensor.core.modelo import TipoSensor
-from kna_filter_sensor.core.protocolo.mensagens import parse_cabecalho, parse_lote
+from core.erros import ErroCabecalho, ErroLote
+from core.modelo import TipoSensor
+from core.protocolo.mensagens import parse_cabecalho, parse_lote
 
 
 def cabecalho_json(**mudancas) -> str:

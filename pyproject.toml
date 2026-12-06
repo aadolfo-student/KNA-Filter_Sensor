@@ -21,10 +21,11 @@ dev = [
 ]
 
 [project.scripts]
-kna-filter-sensor = "kna_filter_sensor.app:main"
+kna-filter-sensor = "app:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+py-modules = ["app"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

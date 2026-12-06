@@ -4,14 +4,14 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from kna_filter_sensor.core.erros import ErroFiltro
-from kna_filter_sensor.core.filtros.catalogo import (
+from core.erros import ErroFiltro
+from core.filtros.catalogo import (
     criar_camada,
     parametros_padrao,
     validar_camada,
 )
-from kna_filter_sensor.core.filtros.projeto import projetar
-from kna_filter_sensor.core.modelo import TipoFiltro
+from core.filtros.projeto import projetar
+from core.modelo import TipoFiltro
 
 
 def test_butterworth_bate_com_scipy() -> None:

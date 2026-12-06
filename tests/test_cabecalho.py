@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from kna_filter_sensor.core.erros import ErroBase
-from kna_filter_sensor.core.modelo import Sensor, TipoSensor
-from kna_filter_sensor.core.persistencia.cabecalho import (
+from core.erros import ErroBase
+from core.modelo import Sensor, TipoSensor
+from core.persistencia.cabecalho import (
     cabecalho_de_dict,
     cabecalho_para_dict,
     carregar_cabecalho,

@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("pytestqt")
 
-from kna_filter_sensor.core.modelo import TipoGrafico
-from kna_filter_sensor.ui.grade_paineis import GradePaineis
-from kna_filter_sensor.ui.painel_grafico import PainelGrafico
+from core.modelo import TipoGrafico
+from ui.grade_paineis import GradePaineis
+from ui.painel_grafico import PainelGrafico
 
 
 def test_divisao_e_remocao(qtbot) -> None:

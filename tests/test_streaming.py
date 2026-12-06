@@ -3,13 +3,13 @@ from __future__ import annotations
 import numpy as np
 from scipy import signal
 
-from kna_filter_sensor.core.filtros.catalogo import criar_camada
-from kna_filter_sensor.core.filtros.projeto import projetar
-from kna_filter_sensor.core.filtros.streaming import (
+from core.filtros.catalogo import criar_camada
+from core.filtros.projeto import projetar
+from core.filtros.streaming import (
     ProcessadorCadeia,
     processar_cadeia,
 )
-from kna_filter_sensor.core.modelo import CadeiaFiltros
+from core.modelo import CadeiaFiltros
 
 
 def amostras(n: int = 500) -> np.ndarray:

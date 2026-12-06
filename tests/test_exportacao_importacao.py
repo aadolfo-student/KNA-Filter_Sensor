@@ -5,14 +5,14 @@ import json
 import numpy as np
 import pytest
 
-from kna_filter_sensor.core.erros import ErroImportacao
-from kna_filter_sensor.core.filtros.projeto import projetar
-from kna_filter_sensor.core.filtros.catalogo import criar_camada
-from kna_filter_sensor.core.modelo import Sensor, TipoSensor
-from kna_filter_sensor.core.persistencia.cabecalho import criar_cabecalho
-from kna_filter_sensor.core.persistencia.exportacao import exportar_base
-from kna_filter_sensor.core.persistencia.importacao import importar_base_json
-from kna_filter_sensor.core.persistencia.repositorio import EscritorSQLite, LeitorSQLite
+from core.erros import ErroImportacao
+from core.filtros.projeto import projetar
+from core.filtros.catalogo import criar_camada
+from core.modelo import Sensor, TipoSensor
+from core.persistencia.cabecalho import criar_cabecalho
+from core.persistencia.exportacao import exportar_base
+from core.persistencia.importacao import importar_base_json
+from core.persistencia.repositorio import EscritorSQLite, LeitorSQLite
 
 
 def criar_base(pasta):

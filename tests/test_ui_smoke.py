@@ -4,8 +4,8 @@ import pytest
 
 pytest.importorskip("pytestqt")
 
-from kna_filter_sensor.infra import caminhos
-from kna_filter_sensor.ui.janela_principal import JanelaPrincipal
+from infra import caminhos
+from ui.janela_principal import JanelaPrincipal
 
 
 def test_janela_abre(qtbot, tmp_path, monkeypatch) -> None:

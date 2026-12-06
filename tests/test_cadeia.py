@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from kna_filter_sensor.core.filtros.cadeia import (
+from core.filtros.cadeia import (
     avaliar_estabilidade,
     camada_de_dict,
     camada_para_dict,
@@ -14,9 +14,9 @@ from kna_filter_sensor.core.filtros.cadeia import (
     salvar_conjunto_filtros,
     carregar_conjunto_filtros,
 )
-from kna_filter_sensor.core.filtros.catalogo import criar_camada
-from kna_filter_sensor.core.filtros.projeto import projetar
-from kna_filter_sensor.core.modelo import CadeiaFiltros
+from core.filtros.catalogo import criar_camada
+from core.filtros.projeto import projetar
+from core.modelo import CadeiaFiltros
 
 
 def cadeia_exemplo() -> CadeiaFiltros:

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from kna_filter_sensor.core.erros import ErroProtocolo
-from kna_filter_sensor.core.protocolo.framing import AcumuladorMensagens
+from core.erros import ErroProtocolo
+from core.protocolo.framing import AcumuladorMensagens
 
 
 def test_aguarda_delimitador() -> None:
