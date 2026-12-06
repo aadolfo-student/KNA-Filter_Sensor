@@ -38,6 +38,13 @@ from ui.graficos.util import (
 
 
 class PainelGrafico(QFrame):
+    """Painel individual de gráfico, com cabeçalho, mensagens e desenho.
+
+    Um painel é criado para um :class:`TipoGrafico` e não muda de tipo. O
+    conteúdo pode ser atualizado continuamente (tempo), sob demanda
+    (espectros/impulso/resposta) ou exibido como mensagem de estado.
+    """
+
     atualizar_solicitado = Signal()
     janela_alterada = Signal(int)
     pausa_alterada = Signal(bool)
@@ -133,6 +140,7 @@ class PainelGrafico(QFrame):
 
     # ------------------------------------------------------------------ setup
     def _titulo_padrao(self) -> str:
+        """Título em PT-BR correspondente ao tipo de gráfico."""
         return {
             TipoGrafico.T_E: "Tempo — entrada",
             TipoGrafico.Z_E: "Espectro — entrada",
@@ -143,6 +151,7 @@ class PainelGrafico(QFrame):
         }[self.tipo]
 
     def _criar_grafico_simples(self) -> None:
+        """Cria o gráfico de uma única série usado pelos painéis comuns."""
         chart, serie, eixo_x, eixo_y = criar_chart()
         self.chart = chart
         self.serie = serie
@@ -152,6 +161,7 @@ class PainelGrafico(QFrame):
         self.stack.addWidget(self.view)
 
     def _criar_aba_frequencia(self, abas: QTabWidget) -> None:
+        """Adiciona a aba com a resposta em frequência ``|H(f)|``."""
         pagina = QWidget()
         layout = QVBoxLayout(pagina)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -165,6 +175,7 @@ class PainelGrafico(QFrame):
         abas.addTab(pagina, "Resposta em frequência")
 
     def _criar_aba_polos(self, abas: QTabWidget) -> None:
+        """Adiciona a aba do plano complexo com polos, zeros e círculo unitário."""
         from PySide6.QtWidgets import QVBoxLayout as _VBox
 
         pagina = QWidget()
@@ -201,16 +212,20 @@ class PainelGrafico(QFrame):
     # ---------------------------------------------------------------- estado
     @property
     def pausado(self) -> bool:
+        """Se o desenho deste painel está congelado."""
         return self._pausado
 
     @property
     def auto_scroll(self) -> bool:
+        """Se o painel acompanha a amostra mais recente."""
         return self.check_auto.isChecked()
 
     def janela(self) -> int:
+        """Janela de exibição atual, em amostras."""
         return self.spin_janela.value()
 
     def definir_faixa_inicial(self, minimo: float, maximo: float) -> None:
+        """Define a faixa inicial (min/max do sensor) do eixo Y."""
         if minimo == maximo:
             minimo -= 1.0
             maximo += 1.0
@@ -218,11 +233,13 @@ class PainelGrafico(QFrame):
         self._faixa_atual = (float(minimo), float(maximo))
 
     def _ao_pausar(self, pausado: bool) -> None:
+        """Atualiza o rótulo do botão e propaga o estado de pausa."""
         self._pausado = pausado
         self.botao_pausa.setText("Retomar" if pausado else "Pausar")
         self.pausa_alterada.emit(pausado)
 
     def definir_navegacao(self, habilitado: bool, maximo: int = 0, valor: int = 0) -> None:
+        """Mostra/oculta e ajusta o slider de navegação em bases salvas."""
         self.slider_nav.blockSignals(True)
         self.slider_nav.setVisible(habilitado)
         if habilitado:
@@ -231,6 +248,7 @@ class PainelGrafico(QFrame):
         self.slider_nav.blockSignals(False)
 
     def marcar_desatualizado(self, desatualizado: bool) -> None:
+        """Sinaliza que o resultado exibido não corresponde mais à cadeia."""
         self._desatualizado = desatualizado
         if desatualizado:
             self.rotulo_estado.setText("Resultado desatualizado — clique em atualizar/calcular.")
@@ -239,9 +257,11 @@ class PainelGrafico(QFrame):
 
     # --------------------------------------------------------------- desenho
     def _mostrar_grafico(self) -> None:
+        """Troca a página atual do ``stack`` para o gráfico."""
         self.stack.setCurrentIndex(1)
 
     def mostrar_mensagem(self, texto: str) -> None:
+        """Exibe uma mensagem central no lugar do gráfico."""
         self.rotulo_mensagem.setText(texto)
         self.stack.setCurrentIndex(0)
         if self.tipo is TipoGrafico.RESPOSTA_FREQ:
@@ -254,6 +274,7 @@ class PainelGrafico(QFrame):
         titulo_x: str = "tempo (s)",
         titulo_y: str = "valor",
     ) -> None:
+        """Desenha um sinal no domínio do tempo, expandindo o eixo Y se preciso."""
         if len(x) == 0:
             self.mostrar_mensagem("Sem dados suficientes ainda, aguarde")
             return
@@ -264,6 +285,7 @@ class PainelGrafico(QFrame):
         ajustar_eixos(self.eixo_x, self.eixo_y, x, y, titulo_x, titulo_y, faixa)
 
     def atualizar_espectro(self, frequencias, magnitude_db) -> None:
+        """Desenha o espectro unilateral em dB."""
         if len(frequencias) == 0:
             self.mostrar_mensagem("Sem dados suficientes ainda, aguarde")
             return
@@ -279,6 +301,7 @@ class PainelGrafico(QFrame):
         )
 
     def atualizar_impulso(self, valores, veredito: str = "") -> None:
+        """Desenha ``h[n]`` e o veredito de estabilidade."""
         indices = range(len(valores))
         self._mostrar_grafico()
         preencher_serie(self.serie, indices, valores)
@@ -294,6 +317,7 @@ class PainelGrafico(QFrame):
         self._desatualizado = False
 
     def atualizar_resposta_freq(self, frequencias, magnitude_db) -> None:
+        """Desenha a magnitude da resposta em frequência do filtro."""
         self._mostrar_grafico()
         preencher_serie(self.serie, frequencias, magnitude_db)
         ajustar_eixos(
@@ -306,6 +330,7 @@ class PainelGrafico(QFrame):
         )
 
     def atualizar_polos_zeros(self, zeros, polos, estabilidade) -> None:
+        """Desenha zeros, polos, círculo unitário e o texto de estabilidade."""
         for serie in self._series_pz_extras:
             self.chart_pz.removeSeries(serie)
             serie.deleteLater()

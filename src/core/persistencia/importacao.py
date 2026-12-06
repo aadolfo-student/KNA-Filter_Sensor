@@ -19,6 +19,7 @@ TAMANHO_BLOCO_IMPORTACAO = 20_000
 
 
 def _validar_valor(valor, sensor: Sensor, indice: int) -> float | int:
+    """Converte um valor importado conforme o tipo do sensor."""
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise ErroImportacao(
             f"Sensor '{sensor.nome}', amostra {indice}: valor não numérico."
@@ -41,6 +42,15 @@ def _validar_valor(valor, sensor: Sensor, indice: int) -> float | int:
 def _extrair_vetores(
     dados: object, cabecalho: Cabecalho
 ) -> dict[str, list[float | int]]:
+    """Valida a seção ``dados`` e devolve um vetor por sensor.
+
+    Exige exatamente um item por sensor do cabeçalho, sem repetições, e que
+    todos os vetores tenham ``n_amostras`` elementos compatíveis.
+
+    Raises:
+        ErroImportacao: Se os sensores ou tamanhos divergirem ou houver
+            valores inválidos.
+    """
     if not isinstance(dados, list):
         raise ErroImportacao("A chave 'dados' deve ser uma lista de sensores.")
     esperados = [sensor.nome for sensor in cabecalho.sensores]
@@ -91,6 +101,26 @@ def importar_base_json(
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
 ) -> Base:
+    """Importa um JSON colunar externo como base efêmera.
+
+    A base é criada em ``pasta_temporarios/<uuid>/`` com cabeçalho próprio e
+    SQLite; ela só passa a ser interna se o usuário escolher salvá-la.
+
+    Args:
+        caminho: Arquivo JSON de entrada.
+        pasta_temporarios: Diretório onde a base efêmera será criada.
+        progresso: Callback opcional com fração concluída em ``[0, 1]``.
+        cancelado: Callback opcional; quando retorna ``True``, interrompe e
+            remove a base parcial.
+
+    Returns:
+        A :class:`Base` efêmera pronta para análise.
+
+    Raises:
+        ErroImportacao: Se o arquivo for grande demais, inválido ou
+            inconsistente com o cabeçalho.
+        ImportacaoCancelada: Se o usuário cancelar.
+    """
     caminho = Path(caminho)
     try:
         tamanho = caminho.stat().st_size

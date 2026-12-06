@@ -14,6 +14,12 @@ from PySide6.QtWidgets import (
 
 
 class DialogoProgresso(QDialog):
+    """Barra de progresso modal para importação e exportação.
+
+    O atributo ``cancelado`` é consultado periodicamente pela tarefa em
+    execução; fechar o diálogo também solicita o cancelamento.
+    """
+
     def __init__(self, titulo: str, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle(titulo)
@@ -36,15 +42,18 @@ class DialogoProgresso(QDialog):
         layout.addLayout(linha)
 
     def _cancelar(self) -> None:
+        """Marca o cancelamento e desabilita o botão."""
         self.cancelado = True
         self.botao_cancelar.setEnabled(False)
         self.rotulo.setText("Cancelando...")
 
     def atualizar(self, percentual: int, texto: str | None = None) -> None:
+        """Atualiza a barra (0–100) e, opcionalmente, o texto exibido."""
         self.barra.setValue(max(0, min(100, int(percentual))))
         if texto is not None:
             self.rotulo.setText(texto)
 
     def closeEvent(self, evento) -> None:
+        """Fechar a janela equivale a cancelar a operação."""
         self.cancelado = True
         super().closeEvent(evento)

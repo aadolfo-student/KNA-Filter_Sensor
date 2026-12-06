@@ -12,6 +12,12 @@ from PySide6.QtWidgets import (
 
 
 class DadosDialog(QDialog):
+    """Popup com as ações sobre bases de dados.
+
+    O diálogo apenas registra a escolha em ``acao``; a janela principal
+    executa o fluxo correspondente.
+    """
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Dados")

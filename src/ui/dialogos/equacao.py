@@ -18,6 +18,8 @@ from servicos.tarefas import executar
 
 
 class EquacaoDialog(QDialog):
+    """Popup da equação de diferença, com cópia e fatoração sob demanda."""
+
     def __init__(
         self,
         texto: str,
@@ -57,9 +59,11 @@ class EquacaoDialog(QDialog):
         layout.addWidget(linha)
 
     def _copiar(self) -> None:
+        """Copia o texto atual da equação para a área de transferência."""
         QApplication.clipboard().setText(self.texto.toPlainText())
 
     def _fatorar(self) -> None:
+        """Executa a fatoração com sympy no pool, sem bloquear a UI."""
         if self._fatorada:
             return
         self.botao_fatorar.setEnabled(False)

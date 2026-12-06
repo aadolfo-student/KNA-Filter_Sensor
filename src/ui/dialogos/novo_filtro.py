@@ -16,6 +16,8 @@ from core.filtros.catalogo import ALGORITMOS
 
 
 class NovoFiltroDialog(QDialog):
+    """Lista os algoritmos do catálogo para criar uma nova camada."""
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Novo filtro")
@@ -38,6 +40,7 @@ class NovoFiltroDialog(QDialog):
         self.lista.doubleClicked.connect(lambda *_args: self.accept())
 
     def algoritmo(self) -> str | None:
+        """Chave do algoritmo selecionado, ou ``None``."""
         item = self.lista.currentItem()
         if item is None:
             return None

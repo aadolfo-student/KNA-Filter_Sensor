@@ -15,6 +15,8 @@ from core.modelo import Cabecalho
 
 
 class InfoCabecalhoDialog(QDialog):
+    """Mostra taxa de amostragem e metadados dos sensores da base ativa."""
+
     def __init__(self, cabecalho: Cabecalho, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Info — {cabecalho.nome}")

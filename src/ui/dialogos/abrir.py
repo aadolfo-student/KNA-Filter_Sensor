@@ -15,6 +15,7 @@ from core.persistencia.registro import InfoBase
 
 
 def _formatar_tamanho(bytes_: int) -> str:
+    """Formata bytes em B/KiB/MiB/GiB para a coluna de tamanho."""
     if bytes_ < 1024:
         return f"{bytes_} B"
     if bytes_ < 1024**2:
@@ -25,6 +26,8 @@ def _formatar_tamanho(bytes_: int) -> str:
 
 
 class AbrirBaseDialog(QDialog):
+    """Tabela de seleção de uma base interna para abrir ou excluir."""
+
     def __init__(self, bases: list[InfoBase], parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Abrir base")
@@ -65,6 +68,7 @@ class AbrirBaseDialog(QDialog):
         tabela.doubleClicked.connect(lambda *_args: self.accept())
 
     def base_selecionada(self) -> InfoBase | None:
+        """Base correspondente à linha selecionada, ou ``None``."""
         linhas = self._tabela.selectionModel().selectedRows()
         if not linhas:
             return None

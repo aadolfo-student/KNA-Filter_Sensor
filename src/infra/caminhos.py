@@ -17,18 +17,22 @@ def raiz_projeto() -> Path:
 
 
 def pasta_arquivos() -> Path:
+    """Pasta ``arquivos/``, onde ficam as bases internas."""
     return raiz_projeto() / "arquivos"
 
 
 def pasta_logs() -> Path:
+    """Pasta ``logs/``, onde fica o ``app.log``."""
     return raiz_projeto() / "logs"
 
 
 def pasta_temporarios() -> Path:
+    """Pasta ``arquivos/.temporarios/`` para bases importadas não salvas."""
     return pasta_arquivos() / ".temporarios"
 
 
 def caminho_log() -> Path:
+    """Caminho completo do arquivo de log rotativo."""
     return pasta_logs() / "app.log"
 
 

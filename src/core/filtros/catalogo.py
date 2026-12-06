@@ -13,6 +13,24 @@ from infra.constantes import FREQ_MINIMA_VALIDA_HZ
 
 @dataclass(frozen=True)
 class MetaAlgoritmo:
+    """Descreve quais parâmetros e comportamentos um algoritmo possui.
+
+    Os sinalizadores controlam quais campos aparecem no cartão e como o
+    filtro participa dos cálculos lineares.
+
+    Attributes:
+        chave: Identificador usado no JSON e no catálogo.
+        rotulo: Nome exibido na interface.
+        tem_tipo: Se aceita LP/HP/BP/BS.
+        tem_ordem: Se aceita ordem.
+        tem_ripple: Se aceita ripple em dB (Chebyshev I).
+        tem_atenuacao: Se aceita atenuação em dB (Chebyshev II).
+        tem_janela: Se aceita janela em amostras.
+        janela_impar: Se a janela deve ser ímpar (mediana).
+        linear: Se é um sistema LTI (a mediana não é).
+        usa_sos: Se os coeficientes são projetados em seções SOS.
+    """
+
     chave: str
     rotulo: str
     tem_tipo: bool
@@ -25,6 +43,7 @@ class MetaAlgoritmo:
     usa_sos: bool
 
 
+# Catálogo na ordem em que os algoritmos aparecem no diálogo "Novo filtro".
 ALGORITMOS: dict[str, MetaAlgoritmo] = {
     "butterworth": MetaAlgoritmo(
         "butterworth", "Butterworth", True, True, False, False, False, False, True, True
@@ -50,6 +69,7 @@ ALGORITMOS_ORDENADOS: list[str] = list(ALGORITMOS)
 
 
 def obter_meta(algoritmo: str) -> MetaAlgoritmo:
+    """Devolve os metadados do algoritmo ou levanta :class:`ErroFiltro`."""
     try:
         return ALGORITMOS[algoritmo]
     except KeyError as exc:
@@ -69,6 +89,14 @@ def _parametros_vazios() -> dict:
 
 
 def parametros_padrao(algoritmo: str, fs: float) -> dict:
+    """Gera parâmetros válidos iniciais para o algoritmo na taxa ``fs``.
+
+    Os padrões seguem o plano: ordem 4, ripple 1 dB, atenuação 40 dB,
+    frequência ``fs/10`` e janelas 16 (média móvel) e 5 (mediana).
+
+    Raises:
+        ErroFiltro: Se o algoritmo não existe ou ``fs`` é inválida.
+    """
     meta = obter_meta(algoritmo)
     if not isinstance(fs, (int, float)) or isinstance(fs, bool) or fs <= 0:
         raise ErroFiltro("Taxa de amostragem inválida para criar o filtro.")
@@ -93,6 +121,7 @@ def parametros_padrao(algoritmo: str, fs: float) -> dict:
 
 
 def criar_camada(algoritmo: str, fs: float) -> CamadaFiltro:
+    """Cria uma camada com parâmetros padrão e sem coeficientes projetados."""
     meta = obter_meta(algoritmo)
     tipo = TipoFiltro.PASSA_BAIXA if meta.tem_tipo else None
     return CamadaFiltro(
@@ -104,6 +133,7 @@ def criar_camada(algoritmo: str, fs: float) -> CamadaFiltro:
 
 
 def _numero(parametros: dict, chave: str) -> float | None:
+    """Lê um parâmetro numérico finito; devolve ``None`` se inválido/ausente."""
     valor = parametros.get(chave)
     if valor is None:
         return None
@@ -115,6 +145,7 @@ def _numero(parametros: dict, chave: str) -> float | None:
 
 
 def _inteiro(parametros: dict, chave: str) -> int | None:
+    """Lê um parâmetro inteiro (aceita float sem parte fracionária)."""
     valor = parametros.get(chave)
     if valor is None:
         return None
@@ -128,6 +159,7 @@ def _inteiro(parametros: dict, chave: str) -> int | None:
 
 
 def alfa_ema(f_corte_hz: float, fs: float) -> float:
+    """Calcula o alfa do EMA: ``1 - exp(-2*pi*fc/fs)``, limitado a (0, 1)."""
     if fs <= 0:
         raise ErroFiltro("Taxa de amostragem inválida para o EMA.")
     alfa = 1.0 - math.exp(-2.0 * math.pi * float(f_corte_hz) / float(fs))
@@ -135,6 +167,7 @@ def alfa_ema(f_corte_hz: float, fs: float) -> float:
 
 
 def _validar_frequencia(valor: float | None, fs: float, campo: str) -> list[str]:
+    """Valida uma frequência de corte contra ``FREQ_MINIMA_VALIDA_HZ`` e fs/2."""
     if valor is None:
         return [f"Informe a {campo}."]
     if valor < FREQ_MINIMA_VALIDA_HZ:
@@ -224,6 +257,7 @@ def validar_camada(camada: CamadaFiltro, fs: float | None) -> list[str]:
 
 
 def duracao_janela(janela: int, fs: float) -> float:
+    """Converte uma janela em amostras para segundos (``janela / fs``)."""
     if fs <= 0:
         return 0.0
     return float(janela) / float(fs)

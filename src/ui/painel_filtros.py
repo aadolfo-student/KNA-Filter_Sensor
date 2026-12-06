@@ -18,6 +18,8 @@ from ui.cartao_filtro import CartaoFiltro
 
 
 class _ContainerCartoes(QWidget):
+    """Área que aceita o arrasto de cartões para reordenar a cadeia."""
+
     def __init__(self, painel: "PainelFiltros") -> None:
         super().__init__()
         self._painel = painel
@@ -42,6 +44,13 @@ class _ContainerCartoes(QWidget):
 
 
 class PainelFiltros(QFrame):
+    """Painel lateral com os cartões da cadeia do sensor ativo.
+
+    A ordem dos cartões, de cima para baixo, é a ordem de processamento. O
+    painel emite ``cadeia_mudou`` sempre que a cadeia é editada, reordenada
+    ou tem uma camada adicionada/removida.
+    """
+
     cadeia_mudou = Signal()
     importar_solicitado = Signal()
     exportar_solicitado = Signal()
@@ -98,9 +107,11 @@ class PainelFiltros(QFrame):
     # ------------------------------------------------------------------ estado
     @property
     def sensor(self) -> str | None:
+        """Nome do sensor cuja cadeia está sendo exibida."""
         return self._sensor
 
     def definir_sensor(self, sensor: str | None) -> None:
+        """Troca o sensor exibido no cabeçalho do painel."""
         self._sensor = sensor
         self.rotulo_sensor.setText(
             f"Filtros — {sensor}" if sensor else "Painel de filtros"
@@ -112,6 +123,7 @@ class PainelFiltros(QFrame):
         self.botao_exportar.setEnabled(ativo)
 
     def definir_cadeia(self, cadeia: CadeiaFiltros | None, fs: float) -> None:
+        """Recria os cartões a partir de uma cadeia e da taxa de amostragem."""
         self._fs = float(fs or 0.0)
         self._cadeia = cadeia
         self._limpar_cartoes()
@@ -121,6 +133,7 @@ class PainelFiltros(QFrame):
         self._atualizar_indices()
 
     def _limpar_cartoes(self) -> None:
+        """Remove e destrói todos os cartões atuais."""
         for cartao in self._cartoes:
             self.layout_cartoes.removeWidget(cartao)
             cartao.setParent(None)
@@ -128,6 +141,7 @@ class PainelFiltros(QFrame):
         self._cartoes.clear()
 
     def _criar_cartao(self, camada: CamadaFiltro) -> None:
+        """Instancia e conecta um cartão para a camada."""
         cartao = CartaoFiltro(camada, self._fs, len(self._cartoes), self.container)
         cartao.alterado.connect(self.cadeia_mudou.emit)
         cartao.removido.connect(self._ao_remover)
@@ -135,10 +149,12 @@ class PainelFiltros(QFrame):
         self._cartoes.append(cartao)
 
     def _atualizar_indices(self) -> None:
+        """Atualiza o índice usado pelo arrasto de cada cartão."""
         for indice, cartao in enumerate(self._cartoes):
             cartao.definir_indice(indice)
 
     def adicionar_camada(self, camada: CamadaFiltro) -> None:
+        """Acrescenta uma camada ao fim da cadeia e cria seu cartão."""
         if self._cadeia is None:
             return
         self._cadeia.camadas.append(camada)
@@ -147,6 +163,7 @@ class PainelFiltros(QFrame):
         self.cadeia_mudou.emit()
 
     def _ao_remover(self, cartao: CartaoFiltro) -> None:
+        """Remove o cartão e a camada correspondente da cadeia."""
         if cartao not in self._cartoes:
             return
         indice = self._cartoes.index(cartao)
@@ -160,6 +177,7 @@ class PainelFiltros(QFrame):
         self.cadeia_mudou.emit()
 
     def receber_solta(self, origem: int, y: float) -> None:
+        """Converte a posição do mouse no drop em um índice de destino."""
         if origem < 0 or origem >= len(self._cartoes):
             return
         destino = len(self._cartoes)
@@ -173,6 +191,7 @@ class PainelFiltros(QFrame):
         self.reordenar(origem, destino)
 
     def reordenar(self, origem: int, destino: int) -> None:
+        """Move o cartão e a camada entre posições, emitindo ``cadeia_mudou``."""
         if origem == destino or not (0 <= origem < len(self._cartoes)):
             return
         destino = max(0, min(destino, len(self._cartoes) - 1))
@@ -190,10 +209,16 @@ class PainelFiltros(QFrame):
         self.cadeia_mudou.emit()
 
     def camadas_para_processamento(self) -> list[CamadaFiltro]:
+        """Camadas efetivamente usadas no processamento.
+
+        Cartões inválidos contribuem com a última configuração válida.
+        """
         return [cartao.camada_para_processamento() for cartao in self._cartoes]
 
     def tem_erros(self) -> bool:
+        """Indica se algum cartão está em estado inválido (vermelho)."""
         return any(not cartao.valido for cartao in self._cartoes)
 
     def mensagens_erro(self) -> list[str]:
+        """Mensagens dos cartões inválidos, na ordem da cadeia."""
         return [cartao.mensagem for cartao in self._cartoes if not cartao.valido]

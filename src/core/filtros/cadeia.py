@@ -29,6 +29,15 @@ from core.filtros.streaming import ProcessadorCadeia
 
 @dataclass(frozen=True)
 class Estabilidade:
+    """Veredito BIBO da cadeia e seus polos.
+
+    Attributes:
+        estavel: ``True`` quando ``max(|polo|) < 1 - TOLERANCIA_ESTABILIDADE``.
+        maior_polo: Maior magnitude de polo (0 quando não há polos).
+        polos: Polos da função de transferência combinada.
+        texto: Frase pronta em PT-BR para exibição na interface.
+    """
+
     estavel: bool
     maior_polo: float
     polos: tuple[complex, ...]
@@ -37,6 +46,14 @@ class Estabilidade:
 
 @dataclass(frozen=True)
 class RespostaImpulso:
+    """Resposta ao impulso calculada pela mesma recorrência do streaming.
+
+    Attributes:
+        valores: Amostras ``h[n]`` até a convergência ou o limite.
+        divergiu: ``True`` se a resposta não decaiu ou gerou ``inf``/``NaN``.
+        mensagem: Aviso para a UI quando ``divergiu`` é verdadeiro.
+    """
+
     valores: np.ndarray
     divergiu: bool
     mensagem: str | None = None
@@ -44,23 +61,37 @@ class RespostaImpulso:
 
 @dataclass(frozen=True)
 class RespostaFrequencia:
+    """Magnitude de ``H(e^{jω})`` em dB, amostrada de 0 a ``fs/2``."""
+
     frequencias_hz: np.ndarray
     magnitude_db: np.ndarray
 
 
 @dataclass
 class ConjuntoFiltros:
+    """Conjunto de cadeias exportado/importado em um único JSON de filtros."""
+
     taxa_amostragem_hz: float
     cadeias: list[CadeiaFiltros] = field(default_factory=list)
 
 
 def camadas_lineares(cadeia: CadeiaFiltros) -> list[CamadaFiltro]:
+    """Devolve as camadas que participam dos cálculos lineares (sem mediana)."""
     return [camada for camada in cadeia.camadas if camada.algoritmo != "mediana"]
 
 
 def tf_da_camada(
     camada: CamadaFiltro, fs: float | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
+    """Converte uma camada linear em ``(b, a)`` normalizados.
+
+    Coeficientes SOS são convertidos com ``scipy.signal.sos2tf``. Se a camada
+    ainda não tem coeficientes e ``fs`` é fornecida, o projeto é feito antes.
+
+    Raises:
+        ErroFiltro: Para a mediana, camada sem coeficientes ou formato
+            desconhecido.
+    """
     if camada.algoritmo == "mediana":
         raise ErroFiltro("A mediana não é um sistema linear.")
     if not isinstance(camada.coeficientes, dict):
@@ -84,6 +115,16 @@ def tf_da_camada(
 def coeficientes_combinados(
     cadeia: CadeiaFiltros, fs: float | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
+    """Multiplica os polinômios das camadas lineares da cascata.
+
+    Returns:
+        ``(B, A)`` normalizados por ``A[0]``, representando
+        ``H(z) = B(z)/A(z)``.
+
+    Raises:
+        ErroFiltro: Se não houver camada linear ou alguma camada não tiver
+            coeficientes lineares válidos.
+    """
     lineares = camadas_lineares(cadeia)
     if not lineares:
         raise ErroFiltro("Não há filtros lineares na cadeia.")
@@ -97,6 +138,7 @@ def coeficientes_combinados(
 
 
 def polos_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> np.ndarray:
+    """Calcula as raízes do denominador combinado (polos de ``H(z)``)."""
     _, a = coeficientes_combinados(cadeia, fs)
     if a.size <= 1:
         return np.empty(0, dtype=np.complex128)
@@ -104,6 +146,7 @@ def polos_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> np.ndarray:
 
 
 def zeros_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> np.ndarray:
+    """Calcula as raízes do numerador combinado (zeros de ``H(z)``)."""
     b, _ = coeficientes_combinados(cadeia, fs)
     if b.size <= 1:
         return np.empty(0, dtype=np.complex128)
@@ -111,12 +154,18 @@ def zeros_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> np.ndarray:
 
 
 def _texto_estabilidade(estavel: bool, maior: float) -> str:
+    """Monta a frase de veredito exibida junto ao impulso/polos."""
     if estavel:
         return f"Estável (BIBO) — maior polo: {maior:.6g}"
     return f"Instável — maior polo: {maior:.6g}"
 
 
 def avaliar_estabilidade(polos: np.ndarray) -> Estabilidade:
+    """Classifica a cadeia como estável/instável a partir dos polos.
+
+    Um sistema é considerado estável (BIBO) quando todos os polos estão
+    estritamente dentro do círculo unitário, com a tolerância configurada.
+    """
     if polos.size == 0:
         return Estabilidade(True, 0.0, (), _texto_estabilidade(True, 0.0))
     maior = float(np.max(np.abs(polos)))
@@ -132,10 +181,16 @@ def avaliar_estabilidade(polos: np.ndarray) -> Estabilidade:
 def estabilidade_cadeia(
     cadeia: CadeiaFiltros, fs: float | None = None
 ) -> Estabilidade:
+    """Atalho para calcular polos e avaliar a estabilidade da cadeia."""
     return avaliar_estabilidade(polos_cadeia(cadeia, fs))
 
 
 def _comprimento_fir(cadeia: CadeiaFiltros, fs: float | None) -> int | None:
+    """Comprimento exato da resposta ao impulso para cadeias só FIR.
+
+    Devolve ``None`` quando há qualquer camada IIR, pois nesse caso o
+    comprimento é determinado pela convergência.
+    """
     lineares = camadas_lineares(cadeia)
     if not lineares:
         return None
@@ -153,6 +208,15 @@ def resposta_impulso(
     fs: float | None = None,
     limite: int = IMPULSO_MAX_AMOSTRAS,
 ) -> RespostaImpulso:
+    """Calcula ``h[n]`` alimentando um impulso unitário na cadeia linear.
+
+    Cadeias apenas FIR usam o comprimento exato; cadeias com IIR crescem até
+    o decaimento relativo ou até ``limite`` amostras. A mediana é ignorada
+    (cadeia linear equivalente).
+
+    Raises:
+        ErroFiltro: Se não houver camada linear.
+    """
     lineares = camadas_lineares(cadeia)
     if not lineares:
         raise ErroFiltro("Não há filtros lineares na cadeia.")
@@ -202,6 +266,7 @@ def resposta_frequencia(
     fs: float,
     worN: int = FFT_PONTOS_RESPOSTA,
 ) -> RespostaFrequencia:
+    """Calcula ``20*log10(|H|)`` da cadeia linear em ``worN`` pontos."""
     b, a = coeficientes_combinados(cadeia, fs)
     frequencias, resposta = signal.freqz(b, a, worN=worN, fs=fs)
     with np.errstate(divide="ignore"):
@@ -213,6 +278,11 @@ def resposta_frequencia(
 
 
 def equacao_diferenca(cadeia: CadeiaFiltros, fs: float | None = None) -> str:
+    """Monta a equação de diferença da cadeia linear em forma de soma.
+
+    O texto segue ``y[n] = Σ b_k·x[n-k] − Σ a_k·y[n-k]`` com ``a0 = 1`` e
+    coeficientes formatados com 6 dígitos significativos.
+    """
     b, a = coeficientes_combinados(cadeia, fs)
 
     def termos(coeficientes, nome, sinal_inicial: float = 1.0) -> str:
@@ -238,10 +308,12 @@ def equacao_diferenca(cadeia: CadeiaFiltros, fs: float | None = None) -> str:
 
 
 def _formatar_numero(valor: float) -> str:
+    """Formata um número com 6 dígitos significativos."""
     return f"{valor:.6g}"
 
 
 def _formatar_complexo(valor: complex) -> str:
+    """Formata um número complexo no padrão ``a + bj``, omitindo partes nulas."""
     real = 0.0 if abs(valor.real) < 1e-12 else valor.real
     imag = 0.0 if abs(valor.imag) < 1e-12 else valor.imag
     if imag == 0.0:
@@ -251,7 +323,11 @@ def _formatar_complexo(valor: complex) -> str:
 
 
 def fatorar_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> str:
-    """Forma fatorada e raízes, usando ``sympy`` para a expressão simbólica."""
+    """Forma fatorada e raízes, usando ``sympy`` para a expressão simbólica.
+
+    Returns:
+        Texto com ``H(z)`` fatorada, a lista de zeros e a lista de polos.
+    """
     import sympy as sp
 
     b, a = coeficientes_combinados(cadeia, fs)
@@ -290,6 +366,7 @@ def fatorar_cadeia(cadeia: CadeiaFiltros, fs: float | None = None) -> str:
 
 
 def _parametros_exportacao(camada: CamadaFiltro) -> dict:
+    """Seleciona apenas os parâmetros previstos no JSON de filtros."""
     parametros = camada.parametros or {}
     return {
         "ordem": parametros.get("ordem"),
@@ -303,6 +380,11 @@ def _parametros_exportacao(camada: CamadaFiltro) -> dict:
 
 
 def camada_para_dict(camada: CamadaFiltro, fs: float) -> dict:
+    """Serializa uma camada para o JSON de filtros.
+
+    Inclui parâmetros (reconstroem o cartão) e coeficientes (garantem
+    reprodutibilidade), projetando-os se necessário.
+    """
     coeficientes = garantir_coeficientes(camada, fs)
     return {
         "algoritmo": camada.algoritmo,
@@ -313,6 +395,12 @@ def camada_para_dict(camada: CamadaFiltro, fs: float) -> dict:
 
 
 def camada_de_dict(dados: dict) -> CamadaFiltro:
+    """Reconstrói uma camada a partir de um item do JSON de filtros.
+
+    Raises:
+        ErroImportacao: Se o algoritmo, o tipo ou os coeficientes forem
+            inválidos.
+    """
     if not isinstance(dados, dict):
         raise ErroImportacao("Camada de filtro inválida.")
     algoritmo = dados.get("algoritmo")
@@ -344,6 +432,14 @@ def camada_de_dict(dados: dict) -> CamadaFiltro:
 def salvar_conjunto_filtros(
     cadeias: Sequence[CadeiaFiltros], fs: float, destino: Path
 ) -> None:
+    """Grava todas as cadeias não vazias no JSON de filtros.
+
+    O arquivo inclui ``versao_schema``, a taxa de amostragem de projeto e os
+    sensores. Camadas são exportadas com parâmetros e coeficientes.
+
+    Raises:
+        ErroFiltro: Se não for possível gravar o arquivo.
+    """
     sensores = []
     for cadeia in cadeias:
         if not cadeia.camadas:
@@ -370,6 +466,12 @@ def salvar_conjunto_filtros(
 
 
 def carregar_conjunto_filtros(caminho: Path) -> ConjuntoFiltros:
+    """Lê e valida um JSON de filtros exportado anteriormente.
+
+    Raises:
+        ErroImportacao: Se o arquivo não existir, não for JSON válido ou
+            violar o esquema esperado.
+    """
     caminho = Path(caminho)
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))

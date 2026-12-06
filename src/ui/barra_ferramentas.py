@@ -17,6 +17,12 @@ from core.modelo import TipoGrafico
 
 
 class BarraFerramentas(QFrame):
+    """Barra superior: dados, filtros, sensor, toggles, rede e ações de análise.
+
+    A barra não executa regras de negócio; apenas emite sinais que a janela
+    principal conecta aos serviços.
+    """
+
     dados_solicitado = Signal()
     filtros_solicitado = Signal()
     sensor_alterado = Signal(str)
@@ -111,6 +117,7 @@ class BarraFerramentas(QFrame):
 
     @staticmethod
     def _descricao_toggle(tipo: TipoGrafico) -> str:
+        """Tooltip explicativo de cada toggle de gráfico."""
         return {
             TipoGrafico.T_E: "Sinal de entrada no tempo",
             TipoGrafico.Z_E: "Espectro do sinal de entrada",
@@ -121,32 +128,39 @@ class BarraFerramentas(QFrame):
         }[tipo]
 
     def _ao_trocar_sensor(self, nome: str) -> None:
+        """Emite ``sensor_alterado`` apenas para um sensor real."""
         if nome and nome not in {"—", ""}:
             self.sensor_alterado.emit(nome)
 
     def sensor_atual(self) -> str | None:
+        """Nome do sensor selecionado no dropdown, ou ``None``."""
         texto = self.combo_sensor.currentText()
         if texto in {"", "—"}:
             return None
         return texto
 
     def ip(self) -> str:
+        """Texto atual do campo de IP (sem validação)."""
         return self.campo_ip.text()
 
     def porta(self) -> str:
+        """Texto atual do campo de porta (sem validação)."""
         return self.campo_porta.text()
 
     def definir_ip_porta(self, ip: str, porta: str) -> None:
+        """Preenche os campos de IP e porta programaticamente."""
         self.campo_ip.setText(ip)
         self.campo_porta.setText(porta)
 
     def definir_conectado(self, conectado: bool) -> None:
+        """Habilita/desabilita IP, porta e os botões de conectar/desconectar."""
         self.campo_ip.setEnabled(not conectado)
         self.campo_porta.setEnabled(not conectado)
         self.botao_conectar.setEnabled(not conectado)
         self.botao_desconectar.setEnabled(conectado)
 
     def definir_sem_base(self) -> None:
+        """Coloca a barra no estado "nenhuma base" (análise desabilitada)."""
         self.combo_sensor.blockSignals(True)
         self.combo_sensor.clear()
         self.combo_sensor.addItem("—")
@@ -165,6 +179,7 @@ class BarraFerramentas(QFrame):
         self.definir_conectado(False)
 
     def definir_sensores(self, sensores: list[str], selecionado: str | None = None) -> None:
+        """Preenche o dropdown de sensores e habilita as ações de análise."""
         self.combo_sensor.blockSignals(True)
         self.combo_sensor.clear()
         if sensores:
@@ -187,18 +202,21 @@ class BarraFerramentas(QFrame):
         self.botao_filtros.setEnabled(habilitado)
 
     def definir_toggle(self, tipo: TipoGrafico, marcado: bool) -> None:
+        """Marca/desmarca um toggle sem emitir ``toggle_alterado``."""
         botao = self.toggles[tipo]
         botao.blockSignals(True)
         botao.setChecked(marcado)
         botao.blockSignals(False)
 
     def definir_coleta_ativa(self, ativa: bool) -> None:
+        """Trava os campos de conexão enquanto a coleta está ativa."""
         self.botao_desconectar.setEnabled(ativa)
         self.campo_ip.setEnabled(not ativa)
         self.campo_porta.setEnabled(not ativa)
         self.botao_conectar.setEnabled(not ativa)
 
     def habilitar_analise(self, habilitado: bool) -> None:
+        """Habilita/desabilita em bloco os controles que exigem base ativa."""
         self.botao_novo_filtro.setEnabled(habilitado)
         self.botao_impulso.setEnabled(habilitado)
         self.botao_equacao.setEnabled(habilitado)

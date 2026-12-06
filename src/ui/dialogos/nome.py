@@ -13,6 +13,14 @@ from core.persistencia.registro import garantir_nome_livre
 def pedir_nome_base(
     parent, pasta_arquivos: Path, sugerido: str = ""
 ) -> str | None:
+    """Pede um nome válido e livre para a nova base.
+
+    Repete a pergunta enquanto o nome for inválido ou já existir, sem fechar
+    a conexão.
+
+    Returns:
+        O nome validado, ou ``None`` se o usuário cancelar.
+    """
     texto = sugerido
     while True:
         texto, ok = QInputDialog.getText(

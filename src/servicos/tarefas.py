@@ -26,6 +26,12 @@ log = logging.getLogger(__name__)
 
 
 class SinaisTarefa(QObject):
+    """Sinais emitidos por uma tarefa assíncrona para a thread da UI.
+
+    ``concluida`` entrega o resultado; ``falhou`` entrega a mensagem de erro;
+    ``progresso`` é opcional e ``cancelada`` indica cancelamento solicitado.
+    """
+
     concluida = Signal(object)
     falhou = Signal(str)
     progresso = Signal(int)
@@ -33,6 +39,12 @@ class SinaisTarefa(QObject):
 
 
 class Tarefa(QRunnable):
+    """Executa uma função no ``QThreadPool`` e reporta o resultado por sinais.
+
+    Exceções são logadas e transformadas no sinal ``falhou``; nunca são
+    propagadas silenciosamente.
+    """
+
     def __init__(
         self,
         sinais: SinaisTarefa,
@@ -49,9 +61,11 @@ class Tarefa(QRunnable):
         self._cancelado = cancelado or threading.Event()
 
     def cancelar(self) -> None:
+        """Sinaliza cancelamento; a função deve consultar o evento periodicamente."""
         self._cancelado.set()
 
     def run(self) -> None:
+        """Executa a função e emite ``concluida``, ``cancelada`` ou ``falhou``."""
         try:
             if self._cancelado.is_set():
                 self._sinais.cancelada.emit()
@@ -67,6 +81,7 @@ class Tarefa(QRunnable):
 
 
 def executar(funcao: Callable[..., Any], *args, **kwargs) -> tuple[Tarefa, SinaisTarefa]:
+    """Agenda ``funcao`` no pool global e devolve a tarefa e seus sinais."""
     sinais = SinaisTarefa()
     tarefa = Tarefa(sinais, funcao, args, kwargs)
     QThreadPool.globalInstance().start(tarefa)
@@ -76,6 +91,7 @@ def executar(funcao: Callable[..., Any], *args, **kwargs) -> tuple[Tarefa, Sinai
 def executar_com_progresso(
     funcao: Callable[..., Any], *args, **kwargs
 ) -> tuple[Tarefa, SinaisTarefa, threading.Event]:
+    """Como :func:`executar`, mas devolve também o evento de cancelamento."""
     evento = threading.Event()
     sinais = SinaisTarefa()
     tarefa = Tarefa(sinais, funcao, args, kwargs, cancelado=evento)
@@ -85,6 +101,18 @@ def executar_com_progresso(
 
 # --------------------------------------------------------------- cálculos
 def calcular_espectro(dados, fs: float) -> tuple[np.ndarray, np.ndarray]:
+    """Calcula o espectro unilateral com janela Hann.
+
+    O número de pontos da FFT é a próxima potência de dois maior ou igual a
+    ``max(len(dados), FFT_MIN_AMOSTRAS)``.
+
+    Returns:
+        ``(frequencias_hz, magnitude_db)`` com magnitude normalizada pela
+        soma da janela.
+
+    Raises:
+        ValueError: Se houver menos de ``FFT_MIN_AMOSTRAS`` amostras.
+    """
     amostras = np.asarray(dados, dtype=np.float64).ravel()
     if amostras.size < FFT_MIN_AMOSTRAS:
         raise ValueError(
@@ -107,6 +135,7 @@ def calcular_espectro(dados, fs: float) -> tuple[np.ndarray, np.ndarray]:
 def decimar(
     x, y, max_pontos: int = PONTOS_DECIMADOS
 ) -> tuple[np.ndarray, np.ndarray]:
+    """Reduz dois vetores por passo uniforme para no máximo ``max_pontos``."""
     x_array = np.asarray(x)
     y_array = np.asarray(y)
     if x_array.size <= max_pontos:
@@ -116,12 +145,14 @@ def decimar(
 
 
 def tarefa_impulso(cadeia: CadeiaFiltros, fs: float) -> RespostaImpulso:
+    """Wrapper de :func:`core.filtros.cadeia.resposta_impulso` para o pool."""
     return resposta_impulso(cadeia, fs)
 
 
 def tarefa_resposta_frequencia(
     cadeia: CadeiaFiltros, fs: float
 ) -> tuple[RespostaFrequencia, np.ndarray, np.ndarray, object]:
+    """Calcula resposta em frequência, zeros, polos e estabilidade de uma vez."""
     resposta = resposta_frequencia(cadeia, fs)
     zeros = zeros_cadeia(cadeia, fs)
     polos = polos_cadeia(cadeia, fs)
@@ -130,4 +161,5 @@ def tarefa_resposta_frequencia(
 
 
 def tarefa_fatorar(cadeia: CadeiaFiltros, fs: float) -> str:
+    """Wrapper de :func:`core.filtros.cadeia.fatorar_cadeia` para o pool."""
     return fatorar_cadeia(cadeia, fs)

@@ -10,6 +10,8 @@ from ui.painel_grafico import PainelGrafico
 
 
 class _Folha:
+    """Nó folha da árvore de painéis: contém exatamente um gráfico."""
+
     def __init__(self, painel: PainelGrafico) -> None:
         self.painel = painel
         self.pai: "_Divisao | None" = None
@@ -20,6 +22,8 @@ class _Folha:
 
 
 class _Divisao:
+    """Nó interno da árvore: um ``QSplitter`` com dois filhos."""
+
     def __init__(
         self,
         splitter: QSplitter,
@@ -34,6 +38,12 @@ class _Divisao:
 
 
 class GradePaineis(QWidget):
+    """Grade de painéis implementada como árvore binária de ``QSplitter``.
+
+    Ao adicionar, escolhe a folha de maior área (empate pelo canto superior
+    esquerdo) e a divide; ao remover, a folha-irmã ocupa o espaço do pai.
+    """
+
     tipo_removido = Signal(object)
     tipo_substituido = Signal(object, object)
 
@@ -49,19 +59,24 @@ class GradePaineis(QWidget):
     # -------------------------------------------------------------- consulta
     @property
     def quantidade(self) -> int:
+        """Número de painéis visíveis."""
         return len(self._por_tipo)
 
     def contem(self, tipo: TipoGrafico) -> bool:
+        """Indica se há um painel daquele tipo na grade."""
         return tipo in self._por_tipo
 
     def painel(self, tipo: TipoGrafico) -> PainelGrafico | None:
+        """Devolve o painel do tipo, ou ``None``."""
         folha = self._por_tipo.get(tipo)
         return folha.painel if folha is not None else None
 
     def paineis(self) -> list[PainelGrafico]:
+        """Painéis em ordem de árvore (primeiro filho antes do segundo)."""
         return [folha.painel for folha in self._folhas_em_ordem()]
 
     def _folhas_em_ordem(self) -> list[_Folha]:
+        """Percorre a árvore em profundidade e devolve as folhas em ordem."""
         resultado: list[_Folha] = []
 
         def visitar(no) -> None:
@@ -78,6 +93,7 @@ class GradePaineis(QWidget):
 
     # ------------------------------------------------------------- inserção
     def adicionar(self, painel: PainelGrafico) -> None:
+        """Insere um painel, dividindo a folha-alvo conforme a regra do plano."""
         folha = _Folha(painel)
         if self._raiz is None:
             self._layout.addWidget(painel)
@@ -96,11 +112,13 @@ class GradePaineis(QWidget):
         painel.show()
 
     def _largo(self, folha: _Folha) -> bool:
+        """Indica se o painel é mais largo que alto."""
         largura = max(1, folha.painel.width())
         altura = max(1, folha.painel.height())
         return largura >= altura
 
     def _escolher_alvo(self) -> _Folha:
+        """Escolhe a folha de maior área; empates pelo canto superior esquerdo."""
         melhor = None
         melhor_chave = None
         for ordem, folha in enumerate(self._folhas_em_ordem()):
@@ -114,6 +132,7 @@ class GradePaineis(QWidget):
         return melhor
 
     def _dividir(self, alvo: _Folha, nova: _Folha, orientacao: Qt.Orientation) -> None:
+        """Substitui a folha-alvo por um splitter com ela e o novo painel."""
         splitter = QSplitter(orientacao)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(4)
@@ -152,6 +171,11 @@ class GradePaineis(QWidget):
 
     # --------------------------------------------------------------- remoção
     def remover(self, tipo: TipoGrafico) -> bool:
+        """Remove o painel do tipo e faz a folha-irmã ocupar o espaço do pai.
+
+        Returns:
+            ``True`` se o painel existia e foi removido.
+        """
         folha = self._por_tipo.pop(tipo, None)
         if folha is None:
             return False
@@ -199,6 +223,11 @@ class GradePaineis(QWidget):
 
     # ----------------------------------------------------------- substituição
     def substituir_superior_esquerdo(self, painel: PainelGrafico) -> TipoGrafico | None:
+        """Substitui o painel do canto superior esquerdo (salvaguarda de 6 painéis).
+
+        Returns:
+            O tipo do painel removido, ou ``None`` se a grade estiver vazia.
+        """
         folhas = self._folhas_em_ordem()
         if not folhas:
             return None
@@ -224,5 +253,6 @@ class GradePaineis(QWidget):
 
     # ----------------------------------------------------------------- limpeza
     def limpar(self) -> None:
+        """Remove todos os painéis da grade."""
         for tipo in list(self._por_tipo):
             self.remover(tipo)

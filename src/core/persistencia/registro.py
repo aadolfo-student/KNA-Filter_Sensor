@@ -26,6 +26,8 @@ _RESERVADOS_WINDOWS = {
 
 @dataclass(frozen=True)
 class InfoBase:
+    """Resumo de uma base interna exibido no diálogo de abrir/excluir."""
+
     nome: str
     pasta: Path
     criado_em: str
@@ -36,10 +38,24 @@ class InfoBase:
 
 
 def _nome_limpo(nome: str) -> str:
+    """Remove espaços nas pontas e pontos finais do nome."""
     return nome.strip().rstrip(".").strip()
 
 
 def validar_nome_base(nome: str) -> str:
+    """Valida e normaliza o nome de uma base nova.
+
+    O nome pode ter até 80 caracteres e usar letras, dígitos, espaço, ``_``,
+    ``-``, ponto e parênteses. Caracteres proibidos pelo sistema de arquivos
+    e nomes reservados do Windows são rejeitados.
+
+    Returns:
+        O nome limpo, pronto para uso como diretório.
+
+    Raises:
+        ErroNomeBase: Se o nome for vazio, longo demais ou contiver
+            caracteres/termos não permitidos.
+    """
     if not isinstance(nome, str):
         raise ErroNomeBase("O nome da base deve ser um texto.")
     limpo = _nome_limpo(nome)
@@ -86,10 +102,12 @@ def sanitizar_nome(nome: str) -> str:
 
 
 def pasta_base(nome: str, pasta_arquivos: Path) -> Path:
+    """Caminho da pasta de uma base dentro de ``arquivos/``."""
     return Path(pasta_arquivos) / nome
 
 
 def nome_existe(nome: str, pasta_arquivos: Path) -> bool:
+    """Verifica se já existe diretório de base com o nome (sem diferenciar caixa)."""
     raiz = Path(pasta_arquivos)
     if not raiz.is_dir():
         return False
@@ -101,6 +119,11 @@ def nome_existe(nome: str, pasta_arquivos: Path) -> bool:
 
 
 def garantir_nome_livre(nome: str, pasta_arquivos: Path) -> str:
+    """Valida o nome e garante que não colide com uma base existente.
+
+    Raises:
+        ErroNomeBase: Se o nome for inválido ou já existir.
+    """
     limpo = validar_nome_base(nome)
     if nome_existe(limpo, pasta_arquivos):
         raise ErroNomeBase(f"Já existe uma base chamada '{limpo}'.")
@@ -108,6 +131,7 @@ def garantir_nome_livre(nome: str, pasta_arquivos: Path) -> str:
 
 
 def _tamanho_pasta(pasta: Path) -> int:
+    """Soma o tamanho dos arquivos diretamente dentro da pasta da base."""
     total = 0
     try:
         for arquivo in pasta.iterdir():
@@ -119,6 +143,11 @@ def _tamanho_pasta(pasta: Path) -> int:
 
 
 def listar_bases(pasta_arquivos: Path) -> list[InfoBase]:
+    """Varre ``arquivos/`` e devolve as bases válidas, mais recentes primeiro.
+
+    Uma base é válida quando possui ``cabecalho.json`` legível e
+    ``dados.sqlite``. Pastas incompletas e ``.temporarios`` são ignoradas.
+    """
     raiz = Path(pasta_arquivos)
     if not raiz.is_dir():
         return []
@@ -148,6 +177,14 @@ def listar_bases(pasta_arquivos: Path) -> list[InfoBase]:
 
 
 def abrir_base_info(info: InfoBase) -> tuple[Path, object]:
+    """Recarrega o cabeçalho e confirma que o SQLite da base existe.
+
+    Returns:
+        ``(pasta, cabecalho)`` da base selecionada.
+
+    Raises:
+        ErroBase: Se o cabeçalho for inválido ou ``dados.sqlite`` faltar.
+    """
     cabecalho = carregar_cabecalho(info.pasta / ARQUIVO_CABECALHO)
     if not (info.pasta / NOME_DADOS).is_file():
         raise ErroBase(f"A base '{info.nome}' está incompleta.")
@@ -155,6 +192,11 @@ def abrir_base_info(info: InfoBase) -> tuple[Path, object]:
 
 
 def excluir_base(nome: str, pasta_arquivos: Path) -> None:
+    """Apaga permanentemente a pasta de uma base interna.
+
+    Raises:
+        ErroBase: Se a base não existir ou não puder ser removida.
+    """
     limpo = validar_nome_base(nome)
     raiz = Path(pasta_arquivos)
     destino = None
@@ -190,6 +232,7 @@ def limpar_bases_incompletas(pasta_arquivos: Path) -> list[str]:
 
 
 def limpar_temporarios(pasta_arquivos: Path) -> None:
+    """Remove e recria ``arquivos/.temporarios/`` na inicialização."""
     raiz = Path(pasta_arquivos) / PASTA_TEMPORARIOS
     if raiz.is_dir():
         try:
@@ -200,6 +243,15 @@ def limpar_temporarios(pasta_arquivos: Path) -> None:
 
 
 def mover_base_efemera(pasta_efemera: Path, nome: str, pasta_arquivos: Path) -> Path:
+    """Promove uma base efêmera importada a base interna com o nome dado.
+
+    Returns:
+        O caminho da pasta definitiva.
+
+    Raises:
+        ErroNomeBase: Se o nome for inválido ou já existir.
+        ErroBase: Se a movimentação no disco falhar.
+    """
     limpo = garantir_nome_livre(nome, pasta_arquivos)
     destino = pasta_base(limpo, pasta_arquivos)
     if destino.exists():

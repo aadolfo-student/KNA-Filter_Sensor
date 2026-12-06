@@ -6,6 +6,11 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 
 def confirmar_exclusao(parent, nome: str) -> bool:
+    """Confirma a exclusão em duas etapas, exigindo digitar o nome exato.
+
+    Returns:
+        ``True`` somente se o usuário confirmar e digitar corretamente o nome.
+    """
     resposta = QMessageBox.warning(
         parent,
         "Excluir base",

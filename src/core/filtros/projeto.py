@@ -14,6 +14,7 @@ from core.filtros.catalogo import alfa_ema, obter_meta, validar_camada
 
 
 def _parametro(camada: CamadaFiltro, chave: str) -> float:
+    """Lê um parâmetro obrigatório do filtro como ``float``."""
     valor = (camada.parametros or {}).get(chave)
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise ErroFiltro(f"Parâmetro '{chave}' ausente no filtro.")
@@ -21,6 +22,7 @@ def _parametro(camada: CamadaFiltro, chave: str) -> float:
 
 
 def _w_lps(camada: CamadaFiltro) -> float | list[float]:
+    """Seleciona a(s) frequência(s) de corte usada(s) pelo tipo do filtro."""
     tipo = camada.tipo
     if tipo is TipoFiltro.PASSA_BAIXA:
         return _parametro(camada, "f_baixa_hz")
@@ -35,13 +37,30 @@ def _w_lps(camada: CamadaFiltro) -> float | list[float]:
 
 
 def _validar_finitos(valores: Any, descricao: str) -> None:
+    """Garante que todos os coeficientes são números finitos."""
     array = np.asarray(valores, dtype=np.float64)
     if not np.all(np.isfinite(array)):
         raise ErroFiltro(f"Coeficientes não finitos em {descricao}.")
 
 
 def projetar(camada: CamadaFiltro, fs: float) -> dict:
-    """Projeta e devolve o dicionário de coeficientes da camada."""
+    """Projeta e devolve o dicionário de coeficientes da camada.
+
+    IIR (Butterworth/Chebyshev I/II) usam ``scipy.signal`` com ``output="sos"``;
+    média móvel e EMA retornam ``{"formato": "tf", "b": ..., "a": ...}``; a
+    mediana retorna ``{"formato": "sem_coeficientes"}``.
+
+    Args:
+        camada: Camada com tipo e parâmetros já preenchidos.
+        fs: Taxa de amostragem da base ativa, em Hz.
+
+    Returns:
+        Dicionário serializável com os coeficientes projetados.
+
+    Raises:
+        ErroFiltro: Se a camada for inválida ou o projeto gerar coeficientes
+            não finitos.
+    """
     erros = validar_camada(camada, fs)
     if erros:
         raise ErroFiltro(" ".join(erros))
@@ -92,6 +111,11 @@ def projetar(camada: CamadaFiltro, fs: float) -> dict:
 
 
 def garantir_coeficientes(camada: CamadaFiltro, fs: float) -> dict:
+    """Projeta os coeficientes somente se ainda não estiverem em cache.
+
+    O resultado é gravado em ``camada.coeficientes`` e reutilizado nas
+    próximas chamadas.
+    """
     coeficientes = camada.coeficientes
     if isinstance(coeficientes, dict) and coeficientes.get("formato") in {
         "sos",
@@ -105,6 +129,7 @@ def garantir_coeficientes(camada: CamadaFiltro, fs: float) -> dict:
 
 
 def coeficientes_finitos(coeficientes: dict) -> bool:
+    """Verifica, por formato, se todos os coeficientes são finitos."""
     formato = coeficientes.get("formato")
     try:
         if formato == "sos":
@@ -122,6 +147,12 @@ def coeficientes_finitos(coeficientes: dict) -> bool:
 
 
 def normalizar_b_a(b: Any, a: Any) -> tuple[np.ndarray, np.ndarray]:
+    """Normaliza ``(b, a)`` para que ``a[0] == 1`` e valida os coeficientes.
+
+    Raises:
+        ErroFiltro: Se os vetores forem vazios, ``a0`` for zero/não finito ou
+            a normalização produzir valores não finitos.
+    """
     b_array = np.asarray(b, dtype=np.float64).ravel()
     a_array = np.asarray(a, dtype=np.float64).ravel()
     if b_array.size == 0 or a_array.size == 0:

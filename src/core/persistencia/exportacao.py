@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 
 def cabecalho_para_exportacao(cabecalho: Cabecalho) -> dict:
+    """Monta o cabeçalho do JSON externo (sem ``coluna`` nem dados internos)."""
     return {
         "versao_schema": cabecalho.versao_schema,
         "nome": cabecalho.nome,
@@ -38,6 +39,7 @@ def cabecalho_para_exportacao(cabecalho: Cabecalho) -> dict:
 
 
 def _numero_json(valor) -> str:
+    """Serializa um valor numérico rejeitando bool e não finitos."""
     if isinstance(valor, bool):
         raise ErroExportacao("Valor booleano inesperado nos dados.")
     if isinstance(valor, int):
@@ -56,6 +58,24 @@ def exportar_base(
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
 ) -> None:
+    """Exporta a base para o JSON colunar externo em streaming.
+
+    Uma consulta por coluna de sensor, lida em blocos de
+    ``TAMANHO_BLOCO_EXPORTACAO`` e escrita diretamente no arquivo, para
+    suportar bases grandes com baixo uso de memória.
+
+    Args:
+        pasta_base: Pasta da base com ``dados.sqlite``.
+        cabecalho: Cabeçalho da base (fornece sensores e metadados).
+        destino: Caminho do JSON a ser criado.
+        progresso: Callback opcional com fração concluída em ``[0, 1]``.
+        cancelado: Callback opcional; quando retorna ``True``, a exportação
+            é interrompida e o arquivo parcial é removido.
+
+    Raises:
+        ErroExportacao: Se a base estiver ausente ou a escrita falhar.
+        ExportacaoCancelada: Se o usuário cancelar.
+    """
     pasta_base = Path(pasta_base)
     destino = Path(destino)
     caminho_dados = pasta_base / NOME_DADOS

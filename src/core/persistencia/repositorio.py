@@ -25,10 +25,19 @@ log = logging.getLogger(__name__)
 
 
 def _aspas(identificador: str) -> str:
+    """Escapa um identificador SQL entre aspas duplas."""
     return '"' + identificador.replace('"', '""') + '"'
 
 
 def sql_criar_tabela(cabecalho: Cabecalho) -> str:
+    """Monta o ``CREATE TABLE dados`` com uma coluna por sensor.
+
+    ``amostra`` é a chave primária (índice global ``n``); cada sensor vira
+    uma coluna ``NOT NULL`` com tipo ``INTEGER`` ou ``REAL``.
+
+    Raises:
+        ErroBase: Se o total de colunas exceder o limite do SQLite.
+    """
     if len(cabecalho.sensores) + 1 > LIMITE_COLUNAS_SQLITE:
         raise ErroBase(
             "A fonte informa sensores demais para o limite de colunas do SQLite "
@@ -42,11 +51,17 @@ def sql_criar_tabela(cabecalho: Cabecalho) -> str:
 
 
 def nomes_colunas(cabecalho: Cabecalho) -> list[str]:
+    """Devolve os nomes físicos das colunas de sensores, na ordem do cabeçalho."""
     return [sensor.coluna for sensor in cabecalho.sensores]
 
 
 class EscritorSQLite:
-    """Única conexão de escrita de uma base, pertencente ao worker de coleta."""
+    """Única conexão de escrita de uma base, pertencente ao worker de coleta.
+
+    Durante a coleta os dados vão para ``dados.sqlite.tmp``; :meth:`finalizar`
+    faz o commit final, atualiza ``n_amostras`` e renomeia para
+    ``dados.sqlite``. :meth:`descartar` remove o arquivo temporário.
+    """
 
     def __init__(self, pasta: Path, cabecalho: Cabecalho) -> None:
         self.pasta = Path(pasta)
@@ -60,9 +75,15 @@ class EscritorSQLite:
 
     @property
     def total(self) -> int:
+        """Quantidade de amostras inseridas com sucesso."""
         return self._total
 
     def criar(self) -> None:
+        """Cria a pasta, o SQLite temporário, a tabela e grava o cabeçalho.
+
+        Raises:
+            ErroBase: Se o SQLite ou o cabeçalho não puderem ser criados.
+        """
         self.pasta.mkdir(parents=True, exist_ok=True)
         try:
             self._conexao = sqlite3.connect(self.caminho_tmp)
@@ -78,6 +99,7 @@ class EscritorSQLite:
         self._ultimo_commit = time.monotonic()
 
     def _exigir_conexao(self) -> sqlite3.Connection:
+        """Devolve a conexão de escrita ou falha se a base não estiver aberta."""
         if self._conexao is None:
             raise ErroBase("O banco de dados de escrita não está aberto.")
         return self._conexao
@@ -107,6 +129,7 @@ class EscritorSQLite:
             self.commit()
 
     def commit(self) -> None:
+        """Confirma a transação corrente e atualiza o instante do último commit."""
         if self._conexao is None:
             return
         try:
@@ -117,6 +140,7 @@ class EscritorSQLite:
         self._ultimo_commit = time.monotonic()
 
     def tamanho_bytes(self) -> int:
+        """Tamanho atual do arquivo de dados temporário em disco."""
         try:
             return self.caminho_tmp.stat().st_size
         except OSError:
@@ -138,6 +162,7 @@ class EscritorSQLite:
         return self._total
 
     def descartar(self) -> None:
+        """Fecha a conexão e remove o arquivo temporário, sem salvar nada."""
         if self._conexao is not None:
             try:
                 self._conexao.close()
@@ -167,12 +192,14 @@ class LeitorSQLite:
             raise ErroBase(f"Falha ao abrir a base para leitura: {exc}") from exc
 
     def fechar(self) -> None:
+        """Fecha a conexão somente leitura."""
         try:
             self._conexao.close()
         except sqlite3.Error:
             log.debug("Falha ao fechar conexão de leitura", exc_info=True)
 
     def contar(self) -> int:
+        """Número de amostras efetivamente gravadas na tabela ``dados``."""
         try:
             linha = self._conexao.execute(
                 "SELECT COALESCE(MAX(amostra), -1) + 1 FROM dados"
@@ -209,6 +236,13 @@ class LeitorSQLite:
         return indices, matriz
 
     def ler_coluna(self, coluna: str, inicio: int = 0, fim: int | None = None):
+        """Lê uma coluna de sensor como vetor ``float64``.
+
+        Args:
+            coluna: Nome físico da coluna (já sanitizado no cabeçalho).
+            inicio: Índice da primeira amostra (inclusive).
+            fim: Índice final (exclusivo); ``None`` lê até o fim da base.
+        """
         total = self.contar() if fim is None else int(fim)
         sql = (
             f'SELECT {_aspas(coluna)} FROM dados '

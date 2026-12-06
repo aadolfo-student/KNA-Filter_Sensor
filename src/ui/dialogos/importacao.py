@@ -15,6 +15,12 @@ from core.filtros.cadeia import ConjuntoFiltros
 
 
 class MapeamentoFiltrosDialog(QDialog):
+    """Associa sensores de um JSON de filtros aos sensores da base ativa.
+
+    Também alerta sobre fs diferente e sobre sensores do arquivo sem
+    correspondência, que serão descartados.
+    """
+
     def __init__(
         self,
         conjunto: ConjuntoFiltros,
@@ -83,6 +89,7 @@ class MapeamentoFiltrosDialog(QDialog):
         layout.addWidget(botoes)
 
     def mapeamento(self) -> dict[str, str | None]:
+        """Mapa ``sensor_do_arquivo -> sensor_da_base`` (``None`` = descartar)."""
         return {
             cadeia.sensor: combo.currentData()
             for cadeia, combo in zip(self._conjunto.cadeias, self._combos)

@@ -83,6 +83,14 @@ log = logging.getLogger(__name__)
 
 
 class JanelaPrincipal(QMainWindow):
+    """Janela principal: conecta a barra, a grade de gráficos e os filtros.
+
+    A janela orquestra serviços e widgets. O estado pesado (coleta, banco,
+    processamento incremental) fica em :class:`SessaoColeta` e nos
+    processadores por sensor; aqui apenas se agenda o desenho e se reagem
+    aos sinais.
+    """
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("KNA Filter Sensor")
@@ -117,6 +125,7 @@ class JanelaPrincipal(QMainWindow):
 
     # --------------------------------------------------------------- layout
     def _montar_layout(self) -> None:
+        """Monta barra, divisor grade/filtros, barra de status e atalhos."""
         central = QWidget()
         from PySide6.QtWidgets import QVBoxLayout
 
@@ -158,6 +167,7 @@ class JanelaPrincipal(QMainWindow):
         self._atalhos = [atalho_abrir, atalho_exportar, atalho_importar, atalho_pausa]
 
     def _conectar_sinais(self) -> None:
+        """Interliga sinais da barra, da grade, do painel e da sessão."""
         b = self.barra
         b.dados_solicitado.connect(self._abrir_popup_dados)
         b.filtros_solicitado.connect(self._abrir_popup_filtros)
@@ -189,6 +199,7 @@ class JanelaPrincipal(QMainWindow):
     # -------------------------------------------------------------- utilidades
     @staticmethod
     def _formatar_tamanho(bytes_: int) -> str:
+        """Formata bytes em B/KiB/MiB/GiB para a barra de status."""
         if bytes_ < 1024:
             return f"{bytes_} B"
         if bytes_ < 1024**2:
@@ -199,28 +210,34 @@ class JanelaPrincipal(QMainWindow):
 
     @property
     def base(self) -> Base | None:
+        """Base ativa, delegada à sessão."""
         return self.sessao.base
 
     @property
     def fs(self) -> float:
+        """Taxa de amostragem da base ativa (0 se não houver base)."""
         base = self.base
         return base.cabecalho.taxa_amostragem_hz if base is not None else 0.0
 
     def _sensor(self):
+        """Metadados do sensor ativo, ou ``None``."""
         base = self.base
         if base is None or self._sensor_ativo is None:
             return None
         return base.cabecalho.sensores_por_nome().get(self._sensor_ativo)
 
     def _cadeia_ativa(self) -> CadeiaFiltros | None:
+        """Cadeia do sensor ativo, ou ``None``."""
         if self._sensor_ativo is None:
             return None
         return self.sessao.cadeia(self._sensor_ativo)
 
     def _erro(self, mensagem: str) -> None:
+        """Exibe um erro padrão com o caminho do log."""
         mostrar_erro(self, mensagem, caminhos.caminho_log())
 
     def _executar(self, funcao, *args, ao_concluir, ao_falhar=None) -> None:
+        """Executa uma função no pool e conecta os callbacks de resultado."""
         from servicos.tarefas import executar as _executar_tarefa
 
         tarefa, sinais = _executar_tarefa(funcao, *args)
@@ -233,11 +250,13 @@ class JanelaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------- base/sensor
     def _ao_estado(self, estado: EstadoColeta) -> None:
+        """Atualiza a barra e o status quando o estado de coleta muda."""
         conectado = estado is not EstadoColeta.DESCONECTADO
         self.barra.definir_conectado(conectado)
         self._atualizar_status()
 
     def _ao_base_alterada(self, base: Base | None) -> None:
+        """Reinicia buffers/processadores e atualiza a UI para a nova base."""
         self._aviso_90_mostrado = False
         self._processado = 0
         self._saidas.clear()
@@ -276,6 +295,7 @@ class JanelaPrincipal(QMainWindow):
         self._atualizar_status()
 
     def _definir_sensor_ativo(self, nome: str) -> None:
+        """Troca o sensor ativo e recarrega a cadeia exibida no painel de filtros."""
         if not nome:
             return
         self._sensor_ativo = nome
@@ -296,6 +316,7 @@ class JanelaPrincipal(QMainWindow):
         self._atualizar_status()
 
     def _reconstruir_processador(self, nome: str) -> None:
+        """Recria o processador incremental do sensor, zerando o estado."""
         base = self.base
         if base is None:
             return
@@ -307,6 +328,7 @@ class JanelaPrincipal(QMainWindow):
             self._processadores[nome] = ProcessadorCadeia([])
 
     def _camadas_para_sensor(self, nome: str):
+        """Obtém as camadas efetivas do sensor e garante coeficientes projetados."""
         if (
             nome == self._sensor_ativo
             and self.painel_filtros.sensor == nome
@@ -328,6 +350,7 @@ class JanelaPrincipal(QMainWindow):
         return camadas
 
     def _ao_cadeia_mudou(self) -> None:
+        """Reinicia a saída filtrada quando a cadeia do sensor é editada."""
         if self._sensor_ativo is None:
             return
         self._reconstruir_processador(self._sensor_ativo)
@@ -343,6 +366,7 @@ class JanelaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------- toggles
     def _criar_painel(self, tipo: TipoGrafico) -> PainelGrafico:
+        """Cria e conecta um painel novo do tipo indicado."""
         painel = PainelGrafico(tipo)
         painel.atualizar_solicitado.connect(
             lambda p=painel: self._ao_atualizar_painel(p)
@@ -356,10 +380,12 @@ class JanelaPrincipal(QMainWindow):
         return painel
 
     def _ao_auto_alterado(self, _marcado: bool) -> None:
+        """Redesenha e reajusta a navegação ao ligar/desligar o auto-scroll."""
         self._forcar_desenho = True
         self._atualizar_navegacao()
 
     def _ao_toggle(self, tipo: TipoGrafico, marcado: bool) -> None:
+        """Adiciona/remove o painel do toggle, respeitando o limite de 6."""
         if marcado:
             if self.grade.contem(tipo):
                 return
@@ -385,10 +411,12 @@ class JanelaPrincipal(QMainWindow):
             self.grade.remover(tipo)
 
     def _ao_tipo_substituido(self, antigo, novo) -> None:
+        """Sincroniza os toggles após substituição do painel superior esquerdo."""
         self.barra.definir_toggle(antigo, False)
         self.barra.definir_toggle(novo, True)
 
     def _inicializar_painel(self, painel: PainelGrafico) -> None:
+        """Aplica faixa inicial, mensagem inicial e navegação ao painel novo."""
         sensor = self._sensor()
         if sensor is not None:
             painel.definir_faixa_inicial(sensor.minimo, sensor.maximo)
@@ -400,6 +428,7 @@ class JanelaPrincipal(QMainWindow):
         self._forcar_desenho = True
 
     def _ao_janela_alterada(self, painel: PainelGrafico) -> None:
+        """Reage à mudança da janela de amostras de um painel."""
         self._atualizar_navegacao()
         self._forcar_desenho = True
         if painel.tipo in {
@@ -411,6 +440,7 @@ class JanelaPrincipal(QMainWindow):
             painel.marcar_desatualizado(True)
 
     def _ao_navegar(self, valor: int) -> None:
+        """Move a janela de visualização nas bases abertas do disco."""
         self._posicao_nav = int(valor)
         self._forcar_desenho = True
         self._sincronizar_sliders()
@@ -420,6 +450,7 @@ class JanelaPrincipal(QMainWindow):
                 painel.marcar_desatualizado(True)
 
     def _atualizar_navegacao(self) -> None:
+        """Habilita/limita os sliders conforme o total de amostras da base."""
         total = self._total_base()
         leitor = self.sessao.leitor is not None
         self._posicao_nav = max(0, min(self._posicao_nav, max(0, total - 16)))
@@ -433,6 +464,7 @@ class JanelaPrincipal(QMainWindow):
                 painel.definir_navegacao(False)
 
     def _sincronizar_sliders(self) -> None:
+        """Mantém todos os sliders de navegação na mesma posição."""
         total = self._total_base()
         for painel in self.grade.paineis():
             if painel.tipo in {TipoGrafico.T_E, TipoGrafico.T_S, TipoGrafico.Z_E, TipoGrafico.Z_S}:
@@ -443,6 +475,7 @@ class JanelaPrincipal(QMainWindow):
                 painel.slider_nav.blockSignals(False)
 
     def _total_base(self) -> int:
+        """Total de amostras disponíveis (coleta, base aberta ou cabeçalho)."""
         if self.sessao.worker is not None:
             return self.sessao.worker.total_coletado
         if self.sessao.leitor is not None:
@@ -456,6 +489,7 @@ class JanelaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------- filtros
     def _novo_filtro(self) -> None:
+        """Abre o diálogo de algoritmo e adiciona a camada ao sensor ativo."""
         if self.base is None or self._sensor_ativo is None:
             mostrar_aviso(self, "Abra uma base ou conecte uma fonte primeiro.")
             return
@@ -473,6 +507,7 @@ class JanelaPrincipal(QMainWindow):
         self.painel_filtros.adicionar_camada(camada)
 
     def _abrir_popup_filtros(self) -> None:
+        """Popup do botão Filtros (importar/exportar)."""
         menu = QMenu(self)
         menu.addAction("Exportar filtros", self._exportar_filtros)
         menu.addAction("Importar filtros", self._importar_filtros)
@@ -481,6 +516,7 @@ class JanelaPrincipal(QMainWindow):
         ))
 
     def _exportar_filtros(self) -> None:
+        """Exporta as cadeias de todos os sensores para um JSON de filtros."""
         if self.base is None:
             mostrar_aviso(self, "Não há base ativa para exportar filtros.")
             return
@@ -506,6 +542,7 @@ class JanelaPrincipal(QMainWindow):
         mostrar_aviso(self, f"Filtros exportados para:\n{caminho}", "Exportar filtros")
 
     def _importar_filtros(self) -> None:
+        """Importa um JSON de filtros e mapeia sensores para a base ativa."""
         base = self.base
         if base is None:
             mostrar_aviso(self, "Abra uma base antes de importar filtros.")
@@ -546,6 +583,7 @@ class JanelaPrincipal(QMainWindow):
 
     # -------------------------------------------------------------- dados
     def _abrir_popup_dados(self) -> None:
+        """Popup do botão Dados e despacho da ação escolhida."""
         dialogo = DadosDialog(self)
         if dialogo.exec() != QDialog.DialogCode.Accepted or dialogo.acao is None:
             return
@@ -564,6 +602,7 @@ class JanelaPrincipal(QMainWindow):
             self._excluir_base()
 
     def _abrir_base(self) -> None:
+        """Seleciona e abre uma base interna no modo de análise."""
         bases = self.sessao.listar_bases()
         if not bases:
             mostrar_aviso(self, "Nenhuma base interna encontrada.")
@@ -582,6 +621,11 @@ class JanelaPrincipal(QMainWindow):
             self._erro(str(exc))
 
     def _pode_trocar_base(self) -> bool:
+        """Confirma o fechamento da base/coleta atual antes de trocar.
+
+        Returns:
+            ``True`` se a troca pode prosseguir.
+        """
         if self.sessao.coletando:
             if not confirmar(
                 self,
@@ -618,6 +662,7 @@ class JanelaPrincipal(QMainWindow):
         return clicado is continuar
 
     def _exportar_base(self) -> None:
+        """Exporta a base ativa em JSON com diálogo de progresso e cancelamento."""
         base = self.base
         if base is None:
             mostrar_aviso(self, "Não há base ativa para exportar.")
@@ -666,6 +711,7 @@ class JanelaPrincipal(QMainWindow):
         dialogo.exec()
 
     def _importar_base(self) -> None:
+        """Importa um JSON externo como base efêmera, com progresso."""
         if self.sessao.coletando:
             mostrar_aviso(
                 self, "Desconecte a fonte antes de importar uma base.", "Importar base"
@@ -703,6 +749,7 @@ class JanelaPrincipal(QMainWindow):
         dialogo.exec()
 
     def _apos_importar(self, dialogo: DialogoProgresso, base: Base) -> None:
+        """Abre a base importada e explica como salvá-la ou exportá-la."""
         dialogo.accept()
         try:
             self.sessao.abrir_base_importada(base)
@@ -718,6 +765,7 @@ class JanelaPrincipal(QMainWindow):
         )
 
     def _salvar_base_importada(self) -> None:
+        """Promove a base importada a base interna, pedindo um nome válido."""
         base = self.base
         if base is None or not base.efemera:
             mostrar_aviso(
@@ -745,6 +793,7 @@ class JanelaPrincipal(QMainWindow):
         )
 
     def _excluir_base(self) -> None:
+        """Exclui uma base interna após confirmação em duas etapas."""
         bases = self.sessao.listar_bases()
         if not bases:
             mostrar_aviso(self, "Nenhuma base interna encontrada.")
@@ -769,6 +818,7 @@ class JanelaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------- conexão
     def _conectar(self, pedir_endereco: bool = False) -> None:
+        """Inicia uma coleta a partir do IP/porta da barra ou pedindo os dados."""
         ip = self.barra.ip().strip()
         porta = self.barra.porta().strip()
         if pedir_endereco:
@@ -790,6 +840,7 @@ class JanelaPrincipal(QMainWindow):
             self._erro(str(exc))
 
     def _ao_cabecalho_fonte(self, fonte) -> None:
+        """Pergunta unidades e nome da base assim que o cabeçalho chega."""
         dialogo = UnidadesDialog(fonte, self)
         if dialogo.exec() != QDialog.DialogCode.Accepted:
             self.sessao.desconectar(False, esperar=True)
@@ -806,6 +857,7 @@ class JanelaPrincipal(QMainWindow):
             self._erro(str(exc))
 
     def _reconfigurar_nome(self) -> None:
+        """Pede outro nome de base quando o anterior colidiu/existia."""
         if self._unidades_pendentes is None:
             return
         nome = pedir_nome_base(self, self.sessao.pasta_arquivos)
@@ -818,6 +870,7 @@ class JanelaPrincipal(QMainWindow):
             self._erro(str(exc))
 
     def _desconectar(self) -> None:
+        """Confirma e encerra a coleta, finalizando a base."""
         if self.sessao.worker is None:
             return
         if not confirmar(
@@ -829,6 +882,7 @@ class JanelaPrincipal(QMainWindow):
         self.sessao.desconectar(True, esperar=True)
 
     def _ao_decisao_solicitada(self, mensagem: str) -> None:
+        """Pergunta manter/descartar após queda ou violação de protocolo."""
         manter = confirmar(
             self,
             f"{mensagem}\n\nDeseja manter os dados coletados (Sim) ou descartá-los "
@@ -838,6 +892,7 @@ class JanelaPrincipal(QMainWindow):
         self.sessao.responder_decisao(manter)
 
     def _ao_erro(self, mensagem: str) -> None:
+        """Trata erros de configuração de base, repetindo nome ou desconectando."""
         self._erro(mensagem)
         if (
             self.sessao.estado is EstadoColeta.AGUARDANDO_NOME
@@ -854,9 +909,11 @@ class JanelaPrincipal(QMainWindow):
                 )
 
     def _ao_aviso(self, mensagem: str) -> None:
+        """Mostra um aviso não bloqueante padronizado."""
         mostrar_aviso(self, mensagem)
 
     def _ao_aviso_tamanho(self, percentual: int) -> None:
+        """Exibe o aviso de 90% do limite de 2 GiB uma única vez por base."""
         if percentual >= 90 and not self._aviso_90_mostrado:
             self._aviso_90_mostrado = True
             mostrar_aviso(
@@ -867,6 +924,7 @@ class JanelaPrincipal(QMainWindow):
             )
 
     def _ao_coleta_finalizada(self, manteve: bool, total: int) -> None:
+        """Mostra o total coletado na barra de status após finalizar."""
         if manteve:
             self.statusBar().showMessage(
                 f"Coleta finalizada com {total} amostras.", 5000
@@ -874,6 +932,7 @@ class JanelaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------ análise
     def _ao_atualizar_painel(self, painel: PainelGrafico) -> None:
+        """Calcula o conteúdo sob demanda do painel (espectro/impulso/resposta)."""
         base = self.base
         sensor = self._sensor()
         if base is None or sensor is None or self._sensor_ativo is None:
@@ -953,18 +1012,21 @@ class JanelaPrincipal(QMainWindow):
                 )
 
     def _painel_vivo(self, painel: PainelGrafico, sensor: str) -> bool:
+        """Indica se o painel ainda pertence à grade e ao sensor atual."""
         return (
             self.grade.painel(painel.tipo) is painel
             and self._sensor_ativo == sensor
         )
 
     def _aplicar_espectro(self, painel, sensor, resultado) -> None:
+        """Aplica um espectro calculado em thread ao painel correto."""
         if not self._painel_vivo(painel, sensor):
             return
         frequencias, magnitude = resultado
         painel.atualizar_espectro(frequencias, magnitude)
 
     def _aplicar_impulso(self, painel, sensor, cadeia, resultado) -> None:
+        """Desenha a resposta ao impulso e o veredito de estabilidade."""
         if not self._painel_vivo(painel, sensor):
             return
         estabilidade = estabilidade_cadeia(cadeia, self.fs)
@@ -973,6 +1035,7 @@ class JanelaPrincipal(QMainWindow):
             mostrar_aviso(self, resultado.mensagem or "Resposta divergiu.")
 
     def _aplicar_resposta(self, painel, sensor, resultado) -> None:
+        """Desenha resposta em frequência e mapa de polos/zeros."""
         if not self._painel_vivo(painel, sensor):
             return
         resposta, zeros, polos, estabilidade = resultado
@@ -983,6 +1046,7 @@ class JanelaPrincipal(QMainWindow):
         painel.rotulo_estado.setText(estabilidade.texto)
 
     def _solicitar_impulso(self) -> None:
+        """Ativa o painel h[n] (se preciso) e dispara o cálculo do impulso."""
         if self.base is None or self._sensor_ativo is None:
             mostrar_aviso(self, "Abra uma base ou conecte uma fonte primeiro.")
             return
@@ -995,6 +1059,7 @@ class JanelaPrincipal(QMainWindow):
             self._ao_atualizar_painel(painel)
 
     def _mostrar_equacao(self) -> None:
+        """Calcula a equação de diferença e abre o popup com avisos."""
         cadeia = self._cadeia_ativa()
         if cadeia is None:
             mostrar_aviso(self, "Abra uma base ou conecte uma fonte primeiro.")
@@ -1023,6 +1088,7 @@ class JanelaPrincipal(QMainWindow):
         dialogo.exec()
 
     def _mostrar_info(self) -> None:
+        """Abre o diálogo com o cabeçalho da base ativa."""
         if self.base is None:
             return
         InfoCabecalhoDialog(self.base.cabecalho, self).exec()
@@ -1031,6 +1097,11 @@ class JanelaPrincipal(QMainWindow):
     def _janela_bruta(
         self, sensor_nome: str, janela: int
     ) -> tuple[np.ndarray, np.ndarray]:
+        """Últimas amostras brutas do sensor (coleta) ou janela navegada (base).
+
+        Returns:
+            ``(indices, valores)``; vazio se não houver dados.
+        """
         base = self.base
         if base is None:
             return np.empty(0, dtype=np.int64), np.empty((0, 0))
@@ -1062,6 +1133,7 @@ class JanelaPrincipal(QMainWindow):
     def _janela_filtrada(
         self, sensor_nome: str, janela: int
     ) -> tuple[np.ndarray, np.ndarray]:
+        """Janela da saída filtrada, com aquecimento quando a base é do disco."""
         base = self.base
         if base is None:
             return np.empty(0, dtype=np.int64), np.empty(0, dtype=np.float64)
@@ -1101,6 +1173,7 @@ class JanelaPrincipal(QMainWindow):
         return np.empty(0, dtype=np.int64), np.empty(0, dtype=np.float64)
 
     def _adicionar_saida(self, sensor: str, dados: np.ndarray) -> None:
+        """Acrescenta saída filtrada ao buffer do sensor, limitando o tamanho."""
         if dados.size == 0:
             return
         buffer = self._saidas.setdefault(sensor, deque())
@@ -1117,6 +1190,7 @@ class JanelaPrincipal(QMainWindow):
                 total -= excedente
 
     def _ler_saida(self, sensor: str, quantidade: int) -> np.ndarray:
+        """Copia as últimas ``quantidade`` amostras filtradas do sensor."""
         buffer = self._saidas.get(sensor)
         if not buffer or quantidade <= 0:
             return np.empty(0, dtype=np.float64)
@@ -1136,6 +1210,7 @@ class JanelaPrincipal(QMainWindow):
 
     # ---------------------------------------------------------------- tempo
     def _processar_novos(self) -> None:
+        """Aplica a cadeia somente às amostras novas de cada sensor."""
         if self.sessao.worker is None or self.base is None:
             return
         total = self.sessao.worker.total_coletado
@@ -1162,6 +1237,7 @@ class JanelaPrincipal(QMainWindow):
         self._processado = total
 
     def _tick(self) -> None:
+        """Ciclo de 10 Hz: processa amostras novas e redesenha os painéis."""
         try:
             self._processar_novos()
             self._atualizar_paineis_tempo()
@@ -1170,6 +1246,7 @@ class JanelaPrincipal(QMainWindow):
         self._atualizar_status()
 
     def _atualizar_paineis_tempo(self) -> None:
+        """Atualiza os painéis T_e/T_s, com decimação acima do limite."""
         base = self.base
         if base is None:
             return
@@ -1220,6 +1297,7 @@ class JanelaPrincipal(QMainWindow):
             self._forcar_desenho = False
 
     def _atualizar_status(self) -> None:
+        """Atualiza a barra de status (estado, sensor, fs, amostras, tamanho)."""
         base = self.base
         if base is not None and self.sessao.worker is None:
             estado = f"Base aberta: {base.nome}"
@@ -1260,6 +1338,7 @@ class JanelaPrincipal(QMainWindow):
         self.status_tamanho.setText(f"Base: {self._formatar_tamanho(tamanho)}")
 
     def _pausar_foco(self) -> None:
+        """Atalho da barra de espaço: pausa o painel que contém o foco."""
         widget = QApplication.focusWidget()
         if isinstance(widget, (QLineEdit,)):
             return
@@ -1275,6 +1354,7 @@ class JanelaPrincipal(QMainWindow):
 
     # --------------------------------------------------------------- fechamento
     def closeEvent(self, evento) -> None:
+        """Confirma o destino da coleta/cadeias antes de fechar a janela."""
         if self.sessao.worker is not None:
             caixa = QMessageBox(self)
             caixa.setWindowTitle("Sair")

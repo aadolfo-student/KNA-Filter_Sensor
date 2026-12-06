@@ -24,19 +24,38 @@ class AcumuladorMensagens:
 
     @property
     def tamanho(self) -> int:
+        """Quantidade de bytes atualmente acumulados e ainda não consumidos."""
         return len(self._buffer)
 
     def definir_limite(self, tamanho_max: int) -> None:
+        """Define o tamanho máximo do acumulador entre mensagens.
+
+        Chamado ao passar do cabeçalho para os lotes, cujo limite é maior.
+        """
         self._tamanho_max = tamanho_max
 
     def reiniciar(self) -> None:
+        """Descarta todo o conteúdo acumulado (ex.: ao encerrar a conexão)."""
         self._buffer.clear()
 
     def alimentar(self, dados: bytes) -> None:
+        """Acrescenta um bloco de bytes lido do socket ao acumulador."""
         if dados:
             self._buffer.extend(dados)
 
     def proxima(self) -> str | None:
+        """Extrai a próxima mensagem JSON completa, se já existir.
+
+        Remove do buffer o trecho consumido, inclusive o delimitador.
+
+        Returns:
+            O texto JSON (sem espaços nas pontas) ou ``None`` se ainda não há
+            um trecho delimitado que seja JSON válido.
+
+        Raises:
+            ErroProtocolo: Se o acumulador ultrapassar o tamanho máximo sem
+                encontrar um delimitador válido.
+        """
         inicio = 0
         while True:
             indice = self._buffer.find(DELIMITADOR, inicio)

@@ -30,6 +30,8 @@ from core.modelo import CamadaFiltro, TipoFiltro
 
 
 class _CabecalhoArrasto(QFrame):
+    """Cabeçalho do cartão que inicia o arrasto para reordenação."""
+
     def __init__(self, cartao: "CartaoFiltro") -> None:
         super().__init__()
         self._cartao = cartao
@@ -56,6 +58,13 @@ class _CabecalhoArrasto(QFrame):
 
 
 class CartaoFiltro(QFrame):
+    """Cartão de configuração de uma camada de filtro.
+
+    Editar os campos atualiza ``camada`` imediatamente, revalida os parâmetros
+    e reprojeta os coeficientes. Se houver erro, o cartão fica vermelho e o
+    processamento continua usando a última configuração válida.
+    """
+
     alterado = Signal()
     removido = Signal(object)
 
@@ -180,6 +189,7 @@ class CartaoFiltro(QFrame):
         self._ao_editar(emitir=False)
 
     def _spin_frequencia(self) -> QDoubleSpinBox:
+        """Cria um campo de frequência em Hz com 6 casas decimais."""
         spin = QDoubleSpinBox()
         spin.setRange(0.0, 1e9)
         spin.setDecimals(6)
@@ -187,6 +197,7 @@ class CartaoFiltro(QFrame):
         return spin
 
     def _preencher(self, camada: CamadaFiltro) -> None:
+        """Carrega os valores da camada nos widgets, sem emitir sinais."""
         parametros = camada.parametros or {}
         indice_tipo = self.combo_tipo.findData(
             camada.tipo.value if camada.tipo is not None else None
@@ -202,12 +213,14 @@ class CartaoFiltro(QFrame):
         self.spin_f_corte.setValue(float(parametros.get("f_corte_hz") or 0.0))
 
     def _mostrar_campo(self, widget: QWidget, visivel: bool) -> None:
+        """Mostra/oculta o campo e seu rótulo no formulário."""
         widget.setVisible(visivel)
         rotulo = self._formulario.labelForField(widget)
         if rotulo is not None:
             rotulo.setVisible(visivel)
 
     def _atualizar_campos(self) -> None:
+        """Ajusta visibilidade/habilitação dos campos ao algoritmo e ao tipo."""
         meta = obter_meta(self.camada.algoritmo)
         tipo = self.camada.tipo
         self._mostrar_campo(self.combo_tipo, True)
@@ -245,6 +258,7 @@ class CartaoFiltro(QFrame):
             self.rotulo_alfa.setText(f"{alfa:.6f}")
 
     def _ler_camada(self) -> None:
+        """Copia os valores dos widgets para ``camada.tipo`` e ``parametros``."""
         meta = obter_meta(self.camada.algoritmo)
         if meta.tem_tipo:
             valor = self.combo_tipo.currentData()
@@ -275,6 +289,7 @@ class CartaoFiltro(QFrame):
         }
 
     def _ao_editar(self, *args, emitir: bool = True) -> None:
+        """Valida a camada, projeta coeficientes e atualiza o estado do cartão."""
         if self._montando:
             return
         self._ler_camada()
@@ -309,16 +324,20 @@ class CartaoFiltro(QFrame):
 
     @property
     def valido(self) -> bool:
+        """Indica se a configuração atual passou em todas as validações."""
         return self._valido
 
     @property
     def mensagem(self) -> str:
+        """Mensagem de erro exibida quando o cartão está inválido."""
         return self._mensagem
 
     def camada_para_processamento(self) -> CamadaFiltro:
+        """Camada a usar no processamento: a atual se válida, senão a última válida."""
         if self._valido:
             return self.camada
         return self._ultima_valida
 
     def definir_indice(self, indice: int) -> None:
+        """Atualiza a posição do cartão na cadeia (usada pelo drag and drop)."""
         self.indice = indice

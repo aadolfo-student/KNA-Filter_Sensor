@@ -12,6 +12,7 @@ from PySide6.QtCharts import QChartView
 
 
 def criar_chart(titulo: str = "") -> tuple[QChart, QLineSeries, QValueAxis, QValueAxis]:
+    """Cria um gráfico QtCharts com uma série de linha e eixos X/Y."""
     chart = QChart()
     chart.setTitle(titulo)
     chart.setAnimationOptions(QChart.AnimationOption.NoAnimation)
@@ -33,6 +34,7 @@ def criar_chart(titulo: str = "") -> tuple[QChart, QLineSeries, QValueAxis, QVal
 
 
 def criar_view(chart: QChart) -> QChartView:
+    """Cria a ``QChartView`` com antialiasing e interação de zoom/pan."""
     view = GraficoView(chart)
     view.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     return view
@@ -46,10 +48,12 @@ class GraficoView(QChartView):
         self._ultimo_x = None
 
     def _eixo_horizontal(self):
+        """Primeiro eixo horizontal do gráfico, se existir."""
         eixos = self.chart().axes(Qt.Orientation.Horizontal)
         return eixos[0] if eixos else None
 
     def wheelEvent(self, evento) -> None:
+        """Aplica zoom horizontal em torno do centro do eixo."""
         eixo = self._eixo_horizontal()
         if eixo is None:
             super().wheelEvent(evento)
@@ -63,11 +67,13 @@ class GraficoView(QChartView):
         evento.accept()
 
     def mousePressEvent(self, evento) -> None:
+        """Registra a posição inicial do arrasto horizontal."""
         if evento.button() == Qt.MouseButton.LeftButton:
             self._ultimo_x = evento.position().x()
         super().mousePressEvent(evento)
 
     def mouseMoveEvent(self, evento) -> None:
+        """Desloca o eixo horizontal proporcionalmente ao arrasto do mouse."""
         if self._ultimo_x is None:
             super().mouseMoveEvent(evento)
             return
@@ -83,11 +89,13 @@ class GraficoView(QChartView):
         evento.accept()
 
     def mouseReleaseEvent(self, evento) -> None:
+        """Encerra o arrasto horizontal."""
         self._ultimo_x = None
         super().mouseReleaseEvent(evento)
 
 
 def preencher_serie(serie: QLineSeries, x, y) -> None:
+    """Substitui os pontos da série, ignorando pares com valores não finitos."""
     pontos = []
     for a, b in zip(x, y):
         valor_x = float(a)
@@ -109,6 +117,15 @@ def ajustar_eixos(
     titulo_y: str,
     faixa_y: tuple[float, float] | None = None,
 ) -> tuple[float, float]:
+    """Ajusta títulos e intervalos dos eixos, com margem de 5% no eixo Y.
+
+    Quando ``faixa_y`` é fornecida, ela define o intervalo base do eixo Y
+    (usada para manter a referência ``min``/``max`` do sensor). O gráfico
+    nunca fica com intervalo degenerado.
+
+    Returns:
+        O intervalo Y efetivamente aplicado, incluindo a margem.
+    """
     xs = [float(valor) for valor in x]
     ys = [float(valor) for valor in y if math.isfinite(float(valor))]
     eixo_x.setTitleText(titulo_x)
@@ -140,6 +157,11 @@ def faixa_expandida(
     faixa_inicial: tuple[float, float] | None,
     dados,
 ) -> tuple[float, float]:
+    """Calcula uma faixa Y que nunca encolhe durante a sessão.
+
+    Combina a faixa inicial (``min``/``max`` do sensor), a faixa já usada e
+    os valores atuais dos dados.
+    """
     candidatos = list(faixa_inicial or ()) + list(faixa_atual or ())
     valores = [float(v) for v in dados if math.isfinite(float(v))]
     if valores:

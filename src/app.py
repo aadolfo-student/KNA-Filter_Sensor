@@ -23,6 +23,11 @@ def _mostrar_erro_fatal(mensagem: str, caminho_log: str) -> None:
 
 
 def main() -> int:
+    """Inicializa logging, pastas, ``QApplication`` e a janela principal.
+
+    Returns:
+        O código de saída do laço de eventos do Qt.
+    """
     configurar_logging()
     caminhos.garantir_pastas()
 

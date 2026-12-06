@@ -28,7 +28,7 @@ Software desktop para **análise e projeto de filtros digitais** aplicados a lei
 | Requisitos e mocks | prontos (`plan/main.md`, `plan/mocap/`) |
 | Perguntas de fechamento | respondidas pelo usuário em 2026-12-06 (rodadas 1 e 2) |
 | Especificações técnicas | **concluídas** nesta rodada (`plan/specs/`) |
-| Código | **não iniciado** — o repositório contém apenas `plan/` |
+| Código | **implementado** em `src/` — ver `AGENTS.md` e `plan/docs.md` |
 
 Nada de código foi criado ou alterado nesta etapa. Quando o código começar, lembrar de criar
 `.gitignore` com `arquivos/`, `logs/`, `.venv/`, `__pycache__/`, `.pytest_cache/`.
@@ -117,6 +117,10 @@ Qualquer mudança futura deve ser registrada no histórico do documento afetado 
 - Comparações numéricas com `scipy.signal` como referência de aceitação.
 
 ## 8. Próximos passos
+
+> **Nota (2026-12-06):** o código já foi implementado em `src/` e os testes estão em
+> `tests/`. Os passos abaixo permanecem como roteiro de validação e evolução; consulte
+> `AGENTS.md` (estado atual e problemas conhecidos) e `plan/docs.md` (leitura do código).
 
 1. Você revisa esta visão geral (opcional); não há pontos pendentes.
 2. Troca para o agente de implementação no container "programando" (aqui não há toolchain) e pede

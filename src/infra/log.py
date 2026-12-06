@@ -20,6 +20,10 @@ _configurado = False
 
 
 def configurar_logging(nivel: int = logging.INFO) -> None:
+    """Configura o log rotativo em ``logs/app.log`` e no console.
+
+    A função é idempotente: chamadas repetidas não duplicam handlers.
+    """
     global _configurado
     if _configurado:
         return
@@ -44,7 +48,13 @@ def configurar_logging(nivel: int = logging.INFO) -> None:
 
 
 def instalar_excepthooks(mostrar_erro: Callable[[str, str], None] | None = None) -> None:
-    """Instala hooks de exceção não tratada para a thread principal e demais threads."""
+    """Instala hooks de exceção não tratada para a thread principal e demais threads.
+
+    Args:
+        mostrar_erro: Callback opcional chamado com ``(mensagem, caminho_log)``
+            para apresentar um diálogo ao usuário. A exceção completa é sempre
+            registrada no log.
+    """
     log = logging.getLogger("kna.excecoes")
     caminho = str(caminhos.caminho_log())
 

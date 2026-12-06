@@ -23,6 +23,11 @@ ARQUIVO_CABECALHO = "cabecalho.json"
 
 
 def nome_coluna_bruto(nome_sensor: str) -> str:
+    """Gera a base do nome físico de uma coluna SQLite a partir do sensor.
+
+    Normaliza Unicode (NFKC), converte para minúsculas, troca caracteres não
+    alfanuméricos por ``_``, colapsa repetições e adiciona o prefixo ``s_``.
+    """
     texto = unicodedata.normalize("NFKC", nome_sensor).lower()
     texto = "".join(caractere if caractere.isalnum() else "_" for caractere in texto)
     texto = re.sub(r"_+", "_", texto).strip("_")
@@ -32,7 +37,11 @@ def nome_coluna_bruto(nome_sensor: str) -> str:
 
 
 def gerar_colunas(nomes: list[str]) -> list[str]:
-    """Gera nomes físicos únicos (case-insensitive) para as colunas SQLite."""
+    """Gera nomes físicos únicos (case-insensitive) para as colunas SQLite.
+
+    Em caso de colisão, acrescenta sufixos ``_2``, ``_3`` etc. A ordem do
+    resultado corresponde à ordem de ``nomes``.
+    """
     usados: set[str] = set()
     resultado: list[str] = []
     for nome in nomes:
@@ -48,6 +57,7 @@ def gerar_colunas(nomes: list[str]) -> list[str]:
 
 
 def _numero(valor: Any, campo: str) -> int | float:
+    """Valida um campo numérico finito do cabeçalho."""
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise ErroBase(f"Cabeçalho: o campo '{campo}' deve ser numérico.")
     if isinstance(valor, float) and not math.isfinite(valor):
@@ -61,6 +71,17 @@ def criar_cabecalho(
     sensores: list[Sensor],
     origem: dict | None = None,
 ) -> Cabecalho:
+    """Cria o cabeçalho interno de uma nova base.
+
+    Gera as colunas SQLite únicas, preenche data/hora de criação, versão do
+    schema, dados do aplicativo e ``n_amostras = 0``.
+
+    Args:
+        nome: Nome já validado da base.
+        taxa_amostragem_hz: Taxa comum aos sensores.
+        sensores: Sensores da fonte (sem ``coluna``).
+        origem: Metadados opcionais da fonte (IP/porta ou importação).
+    """
     colunas = gerar_colunas([sensor.nome for sensor in sensores])
     sensores_com_coluna = [
         sensor.com(coluna=coluna) for sensor, coluna in zip(sensores, colunas)
@@ -78,6 +99,7 @@ def criar_cabecalho(
 
 
 def cabecalho_para_dict(cabecalho: Cabecalho) -> dict:
+    """Serializa o cabeçalho no formato persistido em ``cabecalho.json``."""
     return {
         "versao_schema": cabecalho.versao_schema,
         "nome": cabecalho.nome,
@@ -102,6 +124,15 @@ def cabecalho_para_dict(cabecalho: Cabecalho) -> dict:
 
 
 def cabecalho_de_dict(dados: Any, gerar_colunas_se_faltarem: bool = True) -> Cabecalho:
+    """Valida um dicionário e reconstrói um :class:`Cabecalho`.
+
+    Usado tanto na leitura de bases internas quanto na importação de JSON
+    externo (que não contém ``coluna``). Quando ``gerar_colunas_se_faltarem``
+    é verdadeiro, nomes físicos ausentes são gerados novamente.
+
+    Raises:
+        ErroBase: Se o dicionário for inválido ou violar as regras do schema.
+    """
     if not isinstance(dados, dict):
         raise ErroBase("Cabeçalho inválido: esperado um objeto JSON.")
 
@@ -213,6 +244,11 @@ def cabecalho_de_dict(dados: Any, gerar_colunas_se_faltarem: bool = True) -> Cab
 
 
 def salvar_cabecalho(caminho: Path, cabecalho: Cabecalho) -> None:
+    """Grava o cabeçalho atomicamente (arquivo ``.tmp`` + ``replace``).
+
+    Raises:
+        ErroBase: Se não for possível criar o diretório ou gravar o arquivo.
+    """
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     dados = cabecalho_para_dict(cabecalho)
@@ -228,6 +264,12 @@ def salvar_cabecalho(caminho: Path, cabecalho: Cabecalho) -> None:
 
 
 def carregar_cabecalho(caminho: Path) -> Cabecalho:
+    """Lê e valida o ``cabecalho.json`` de uma base.
+
+    Raises:
+        ErroBase: Se o arquivo não existir, não for JSON válido ou o conteúdo
+            violar o schema.
+    """
     caminho = Path(caminho)
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))

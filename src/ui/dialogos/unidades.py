@@ -16,6 +16,12 @@ from core.protocolo.mensagens import CabecalhoFonte
 
 
 class UnidadesDialog(QDialog):
+    """Pede a unidade opcional de cada sensor logo após o cabeçalho.
+
+    Enquanto o diálogo está aberto, as amostras recebidas ficam em memória e
+    o buffer é descartado a cada 30 segundos (aviso exibido ao usuário).
+    """
+
     def __init__(self, fonte: CabecalhoFonte, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Unidades de medida")
@@ -58,6 +64,7 @@ class UnidadesDialog(QDialog):
         layout.addWidget(botoes)
 
     def unidades(self) -> dict[str, str]:
+        """Unidades informadas, por nome de sensor (string possivelmente vazia)."""
         return {
             sensor.nome: campo.text().strip()
             for sensor, campo in zip(self._sensores, self._campos)

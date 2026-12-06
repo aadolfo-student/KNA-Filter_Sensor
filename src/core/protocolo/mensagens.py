@@ -16,14 +16,23 @@ from infra.constantes import (
 
 @dataclass(frozen=True)
 class CabecalhoFonte:
+    """Cabeçalho já validado, recebido da fonte TCP.
+
+    Diferente de :class:`core.modelo.Cabecalho`, não possui nome de base,
+    unidade nem coluna SQLite: esses dados são definidos localmente depois.
+    """
+
     taxa_amostragem_hz: float
     sensores: tuple[Sensor, ...]
 
     def sensores_por_nome(self) -> dict[str, Sensor]:
+        """Indexa os sensores pelo nome original informado pela fonte."""
         return {sensor.nome: sensor for sensor in self.sensores}
 
 
 def _numero(valor: Any, campo: str) -> int | float:
+    """Valida que ``valor`` é um número finito e o devolve sem conversão."""
+
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise ErroCabecalho(f"O campo '{campo}' deve ser numérico.")
     if isinstance(valor, float) and not math.isfinite(valor):
@@ -32,6 +41,7 @@ def _numero(valor: Any, campo: str) -> int | float:
 
 
 def _nome_valido(nome: Any) -> str:
+    """Valida o nome de um sensor (texto, tamanho e sem controles)."""
     if not isinstance(nome, str) or not nome:
         raise ErroCabecalho("O nome do sensor deve ser uma string não vazia.")
     if len(nome) > SENSOR_NOME_MAX_CARACTERES:
@@ -44,6 +54,7 @@ def _nome_valido(nome: Any) -> str:
 
 
 def _inferir_tipo(exemplo: Any, nome: str) -> TipoSensor:
+    """Infere ``INTEGER``/``REAL`` a partir do valor de exemplo numérico."""
     if isinstance(exemplo, bool) or not isinstance(exemplo, (int, float)):
         raise ErroCabecalho(
             f"O exemplo do sensor '{nome}' deve ser um número inteiro ou real."
@@ -58,6 +69,21 @@ def _inferir_tipo(exemplo: Any, nome: str) -> TipoSensor:
 
 
 def parse_cabecalho(texto: str) -> CabecalhoFonte:
+    """Valida e converte o primeiro JSON recebido da fonte.
+
+    Regras principais: ``taxa_amostragem_hz`` maior que zero e no máximo
+    ``TAXA_AMOSTRAGEM_MAX_HZ``; lista de sensores não vazia; nomes únicos;
+    ``min < max``; ``exemplo`` numérico que define o tipo do sensor.
+
+    Args:
+        texto: Mensagem JSON já extraída pelo acumulador de framing.
+
+    Returns:
+        O cabeçalho tipado pronto para criar a base.
+
+    Raises:
+        ErroCabecalho: Se o JSON ou qualquer campo violar o protocolo.
+    """
     import json
 
     try:
@@ -120,6 +146,7 @@ def parse_cabecalho(texto: str) -> CabecalhoFonte:
 
 
 def _converter_valor(valor: Any, tipo: TipoSensor, nome: str, indice: int) -> float | int:
+    """Converte e valida um valor de amostra conforme o tipo do sensor."""
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise ErroLote(
             f"Amostra {indice}, sensor '{nome}': valor não numérico."
@@ -138,6 +165,23 @@ def _converter_valor(valor: Any, tipo: TipoSensor, nome: str, indice: int) -> fl
 
 
 def parse_lote(texto: str, sensores: Sequence[Sensor]) -> list[tuple[float | int, ...]]:
+    """Valida um lote de amostras e o converte em tuplas ordenadas.
+
+    Cada objeto da lista deve conter exatamente as chaves do cabeçalho e
+    valores compatíveis com o tipo de cada sensor.
+
+    Args:
+        texto: Mensagem JSON já extraída pelo acumulador de framing.
+        sensores: Sensores do cabeçalho, na ordem das colunas.
+
+    Returns:
+        Lista de tuplas ``(valor_sensor_1, ..., valor_sensor_n)`` na ordem
+        cronológica do lote.
+
+    Raises:
+        ErroLote: Se o JSON não for uma lista não vazia, se as chaves
+            divergirem do cabeçalho ou se algum valor for incompatível.
+    """
     import json
 
     try:

@@ -15,6 +15,7 @@ def mostrar_erro(
     caminho_log: Path | str | None = None,
     titulo: str = "Erro",
 ) -> None:
+    """Exibe um erro crítico, opcionalmente com botão para abrir o log."""
     caixa = QMessageBox(parent)
     caixa.setIcon(QMessageBox.Icon.Critical)
     caixa.setWindowTitle(titulo)
@@ -33,10 +34,12 @@ def mostrar_erro(
 
 
 def mostrar_aviso(parent, mensagem: str, titulo: str = "Aviso") -> None:
+    """Exibe um aviso simples."""
     QMessageBox.warning(parent, titulo, mensagem)
 
 
 def confirmar(parent, mensagem: str, titulo: str = "Confirmação") -> bool:
+    """Pergunta Sim/Não, com "Não" como opção padrão."""
     resposta = QMessageBox.question(
         parent,
         titulo,
